@@ -1,0 +1,4354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cepheus Engine SRD — Procedural Planet &amp; Cartography Generator</title>
+  <style>
+    :root {
+      --bg-app: #0a0d14;
+      --bg-panel: #111622;
+      --bg-card: #171e2e;
+      --bg-input: #0d121d;
+      --border: #26314a;
+      --border-focus: #5b9cf6;
+      --text-main: #e6ecf8;
+      --text-muted: #8f9eb8;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --green: #10b981;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--sans);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Left Control Sidebar */
+    .sidebar {
+      width: clamp(340px, 35vw, 430px);
+      flex: 0 0 clamp(340px, 35vw, 430px);
+      height: 100vh;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .sidebar-header {
+      flex: 0 0 auto;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #161d2e 0%, #111622 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .brand-title h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-title p {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge-offline {
+      flex: 0 0 auto;
+      font-size: 10px;
+      font-family: var(--mono);
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      white-space: nowrap;
+    }
+
+    /* Block flow scroll area so section cards always expand to their full natural height */
+    .sidebar-scroll {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 10px 12px 18px;
+      display: block;
+    }
+
+    .sidebar-scroll::-webkit-scrollbar {
+      width: 7px;
+    }
+    .sidebar-scroll::-webkit-scrollbar-track {
+      background: #0d111b;
+    }
+    .sidebar-scroll::-webkit-scrollbar-thumb {
+      background: #283552;
+      border-radius: 4px;
+    }
+
+    .sidebar-footer {
+      flex: 0 0 auto;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: #0e131f;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    /* Section Cards */
+    .section-card {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-header {
+      padding: 9px 11px;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid var(--border);
+      border-radius: 7px 7px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+      font-size: 12px;
+      line-height: 1.3;
+      letter-spacing: 0.02em;
+      color: #dbe7ff;
+    }
+
+    .section-header span:first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .section-header:hover {
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .section-card.collapsed .section-body {
+      display: none;
+    }
+
+    .section-card.collapsed .section-header {
+      border-bottom: none;
+      border-radius: 7px;
+    }
+
+    .section-card.collapsed .chevron {
+      transform: rotate(-90deg);
+    }
+
+    .chevron {
+      flex: 0 0 auto;
+      font-size: 10px;
+      color: var(--text-muted);
+      transition: transform 0.16s ease;
+    }
+
+    .section-body {
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      height: auto;
+      min-width: 0;
+    }
+
+    /* Form Controls & Responsive Auto-Wrapping Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .field > label {
+      display: block;
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--text-muted);
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+
+    .row-inline {
+      display: flex;
+      align-items: stretch;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .row-inline > input[type="text"],
+    .row-inline > input[type="number"],
+    .row-inline > select {
+      flex: 1 1 140px;
+      width: auto;
+      min-width: 0;
+    }
+
+    .row-inline > .btn,
+    .row-inline > .toggle-label {
+      flex: 0 0 auto;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 32px;
+      height: auto;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-family: var(--sans);
+      font-size: 12px;
+      line-height: 1.3;
+      outline: none;
+      text-overflow: ellipsis;
+    }
+
+    input[type="text"].mono-input,
+    input[type="number"].mono-input {
+      font-family: var(--mono);
+      letter-spacing: 0.03em;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--border-focus);
+    }
+
+    input[type="range"] {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 2px 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="checkbox"] {
+      flex: 0 0 auto;
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      width: auto;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 32px;
+      height: auto;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #324264;
+      background: #1d273d;
+      color: var(--text-main);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #273554;
+      border-color: #4f6ba3;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #4f91ff 0%, #2f6ef2 100%);
+    }
+
+    .btn-sm {
+      min-height: 28px;
+      padding: 5px 8px;
+      font-size: 11px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .btn-row-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* Mode Switcher */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .mode-btn {
+      width: 100%;
+      height: auto;
+      padding: 8px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      transition: all 0.14s ease;
+    }
+
+    .mode-btn span {
+      display: block;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .mode-btn span.sub {
+      font-size: 10px;
+      font-weight: 400;
+      color: #71829e;
+    }
+
+    .mode-btn.active {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .mode-btn.active span.sub {
+      color: #93c5fd;
+    }
+
+    /* Sliders */
+    .slider-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .slider-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .slider-head span.lbl {
+      color: var(--text-muted);
+      min-width: 0;
+      flex: 1 1 auto;
+      overflow-wrap: anywhere;
+    }
+
+    .slider-head span.val {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #93c5fd;
+      flex: 0 0 auto;
+    }
+
+    .realism-ticks {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 9.8px;
+      color: #7485a3;
+      margin-top: -1px;
+    }
+
+    /* Toggle Checkboxes */
+    .toggle-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--text-main);
+      cursor: pointer;
+      min-width: 0;
+    }
+
+    .toggle-label input[type="checkbox"] {
+      margin-top: 2px;
+    }
+
+    .toggle-label span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    /* Chips (Bases & Trade Remarks) */
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .chip {
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px solid #2b3856;
+      background: #0e1421;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.2;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.12s ease;
+    }
+
+    .chip:hover {
+      border-color: #4b6394;
+      color: #ffffff;
+    }
+
+    .chip.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    /* Custom Biome & Atmosphere Color Swatches */
+    .palette-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .palette-hint {
+      font-size: 10.8px;
+      color: var(--text-muted);
+      min-width: 0;
+      flex: 1 1 140px;
+      overflow-wrap: anywhere;
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .swatch-card {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      background: #0d121d;
+      border: 1px solid #253049;
+      border-radius: 6px;
+      padding: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .swatch-card.overridden {
+      border-color: #60a5fa;
+      box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.2);
+    }
+
+    .swatch-card input[type="color"] {
+      width: 26px;
+      height: 26px;
+      min-width: 26px;
+      flex: 0 0 26px;
+      padding: 1px;
+      border-radius: 5px;
+      border: 1px solid #38486b;
+      background: #0a0e17;
+      cursor: pointer;
+    }
+
+    .swatch-meta {
+      flex: 1 1 0%;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      line-height: 1.25;
+      overflow: hidden;
+    }
+
+    .swatch-title {
+      font-size: 10.8px;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .swatch-hex {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .swatch-card.overridden .swatch-hex {
+      color: #93c5fd;
+    }
+
+    .swatch-reset {
+      flex: 0 0 22px;
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
+      padding: 0;
+      border-radius: 4px;
+      border: 1px solid #2b3856;
+      background: #161e30;
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .swatch-reset:hover:not(:disabled) {
+      background: #283655;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .swatch-reset:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    /* Interactive Star Direction Widget */
+    .light-widget-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    #lightPadCanvas {
+      width: 84px;
+      height: 84px;
+      flex: 0 0 84px;
+      border-radius: 50%;
+      border: 1px solid #334366;
+      background: #090d16;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .light-sliders {
+      flex: 1 1 150px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Right Viewport Area */
+    .viewport-pane {
+      flex: 1 1 0%;
+      min-width: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #05070b;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .viewport-topbar {
+      flex: 0 0 auto;
+      padding: 8px 14px;
+      background: rgba(17, 22, 34, 0.92);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      z-index: 5;
+    }
+
+    .datasheet-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .uwp-pill {
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: #1b253b;
+      border: 1px solid #364973;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .zone-pill {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .zone-G { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .zone-A { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .zone-R { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45); }
+
+    .render-status {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .canvas-stage {
+      flex: 1 1 0%;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+      position: relative;
+      background: radial-gradient(circle at center, #0b101b 0%, #030407 100%);
+    }
+
+    #planetCanvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      box-shadow: 0 12px 42px rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      background: #000000;
+    }
+
+    /* Checkerboard preview backdrop ONLY in CSS so transparent PNG exports remain pure alpha */
+    #planetCanvas.transparent-preview {
+      background-color: #cbd5e1;
+      background-image:
+        linear-gradient(45deg, #94a3b8 25%, transparent 25%),
+        linear-gradient(-45deg, #94a3b8 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #94a3b8 75%),
+        linear-gradient(-45deg, transparent 75%, #94a3b8 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    .viewport-bottombar {
+      flex: 0 0 auto;
+      padding: 7px 14px;
+      background: rgba(17, 22, 34, 0.92);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .toast-msg {
+      position: fixed;
+      bottom: 46px;
+      right: 20px;
+      padding: 8px 14px;
+      border-radius: 7px;
+      background: rgba(23, 32, 51, 0.96);
+      border: 1px solid #60a5fa;
+      color: #ffffff;
+      font-size: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast-msg.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .sub-settings-box {
+      width: 100%;
+      min-width: 0;
+      padding: 9px;
+      border-radius: 6px;
+      background: rgba(10, 14, 23, 0.65);
+      border: 1px solid #243049;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    @media (max-width: 820px) {
+      html, body {
+        overflow: auto;
+      }
+      .app-shell {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+      }
+      .sidebar {
+        width: 100%;
+        flex: 0 0 auto;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .sidebar-scroll {
+        flex: 0 0 auto;
+        max-height: none;
+        overflow: visible;
+      }
+      .viewport-pane {
+        height: 75vh;
+        flex: 0 0 75vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-title">
+          <h1>CEPHEUS SRD PLANETGEN</h1>
+          <p>8K×4K Spherical Master Heightmap &amp; Cartography</p>
+        </div>
+        <span class="badge-offline">OFFLINE • WEBGL</span>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- 1. SEED & CEPHEUS WORLD GENERATOR -->
+        <div class="section-card">
+          <div class="section-header" onclick="toggleSection(this)">
+            <span>1. Seed &amp; Cepheus SRD World</span>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="section-body">
+            <div class="grid-2">
+              <div class="field">
+                <label for="worldNameInput">World Name</label>
+                <input type="text" id="worldNameInput" value="Regina" />
+              </div>
+              <div class="field">
+                <label for="hexLocInput">Subsector Hex</label>
+                <input type="text" id="hexLocInput" class="mono-input" value="1910" maxlength="6" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="seedInput">Deterministic Seed</label>
+              <div class="row-inline">
+                <input type="text" id="seedInput" class="mono-input" value="CEPHEUS-1910-A788899-C" />
+                <button class="btn btn-sm" id="btnNewSeed" title="Generate new random terrain seed">🎲 Seed</button>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnRollWorld">🎲 Roll 2D6 SRD World</button>
+              <button class="btn" id="btnRenderNow">↻ Re-Render</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. PROJECTION & MAP CARTOGRAPHY -->
+        <div class="section-card">
+          <div class="section-header" onclick="toggleSection(this)">
+            <span>2. View &amp; Export Map Projection</span>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="section-body">
+            <div class="mode-grid">
+              <button class="mode-btn active" data-proj="0">
+                <span>🪐 Space Sphere</span>
+                <span class="sub">3D Lit Orbital View</span>
+              </button>
+              <button class="mode-btn" data-proj="1">
+                <span>🗺️ Equal-Area Map</span>
+                <span class="sub">Cylindrical sin(φ)</span>
+              </button>
+              <button class="mode-btn" data-proj="2">
+                <span>⬢ Traveller Hex Net</span>
+                <span class="sub">20-Face Icosahedron</span>
+              </button>
+              <button class="mode-btn" data-proj="3">
+                <span>🏔️ 8K×4K Heightmap</span>
+                <span class="sub">16-Bit Elevation Gray</span>
+              </button>
+            </div>
+
+            <div class="field">
+              <label for="masterResSelect">Master Spherical Heightmap Buffer</label>
+              <select id="masterResSelect">
+                <option value="8192" selected>8192 × 4096 (8K × 4K Ultra Master)</option>
+                <option value="4096">4096 × 2048 (4K × 2K Fast Master)</option>
+              </select>
+            </div>
+
+            <!-- Equal-Area Projection Sub-Controls -->
+            <div class="sub-settings-box" id="equalAreaOptions" style="display:none;">
+              <div class="field">
+                <label for="cylTypeSelect">Cylindrical Formulation</label>
+                <select id="cylTypeSelect">
+                  <option value="0" selected>Lambert Equal-Area (True π : 1 Aspect)</option>
+                  <option value="1">Behrmann / Stretched Equal-Area (2 : 1)</option>
+                  <option value="2">Equirectangular Plate Carrée (2 : 1)</option>
+                </select>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkMapHillshade" checked /><span>Directional Relief Hillshading</span></label>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkMapClouds" /><span>Overlay Procedural Cloud Layer</span></label>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkMapGrid" /><span>30° Lat/Lon Graticule Grid</span></label>
+              </div>
+            </div>
+
+            <!-- Traveller Icosahedral Hex Sub-Controls -->
+            <div class="sub-settings-box" id="icosaOptions" style="display:none;">
+              <div class="field">
+                <label for="icosaThemeSelect">World Sheet Theme</label>
+                <select id="icosaThemeSelect">
+                  <option value="0" selected>Dark Space Survey Sheet</option>
+                  <option value="1">Classic Parchment Survey Sheet</option>
+                  <option value="2">Transparent BG + Black Lines</option>
+                </select>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="icosaStyleSelect">Terrain Sampling</label>
+                  <select id="icosaStyleSelect">
+                    <option value="0" selected>Continuous Terrain + Hex</option>
+                    <option value="1">Discrete Classic RPG Hexes</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="icosaHexDivSelect">Hex Grid Frequency</label>
+                  <select id="icosaHexDivSelect">
+                    <option value="0" selected>Auto (UWP Size)</option>
+                    <option value="5">5 Hex / Edge</option>
+                    <option value="8">8 Hex / Edge</option>
+                    <option value="10">10 Hex / Edge</option>
+                    <option value="14">14 Hex / Edge</option>
+                    <option value="20">20 Hex / Edge</option>
+                  </select>
+                </div>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkIcosaHexLines" checked /><span>Draw World Hex Overlay Lines</span></label>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkIcosaHillshade" checked /><span>Relief Hillshading on Triangles</span></label>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkIcosaHeader" checked /><span>Show UWP Survey Title Banner</span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. CEPHEUS UWP, BASES, REMARKS, ZONE, PBG -->
+        <div class="section-card">
+          <div class="section-header" onclick="toggleSection(this)">
+            <span>3. Cepheus SRD Profile (UWP / PBG / Zone)</span>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="section-body">
+            <div class="field">
+              <label for="uwpQuickInput">Quick UWP String (StSiAtHyPoGoLa-TL)</label>
+              <div class="row-inline">
+                <input type="text" id="uwpQuickInput" class="mono-input" value="A788899-C" maxlength="11" />
+                <button class="btn btn-sm" id="btnApplyUwp">Apply</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="selStarport">Starport</label>
+                <select id="selStarport">
+                  <option value="A">A — Excellent</option>
+                  <option value="B">B — Good</option>
+                  <option value="C">C — Routine</option>
+                  <option value="D">D — Poor</option>
+                  <option value="E">E — Frontier</option>
+                  <option value="X">X — No Starport</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="selSize">Size (Diameter)</label>
+                <select id="selSize"></select>
+              </div>
+              <div class="field">
+                <label for="selAtmo">Atmosphere</label>
+                <select id="selAtmo"></select>
+              </div>
+              <div class="field">
+                <label for="selHydro">Hydrographics</label>
+                <select id="selHydro"></select>
+              </div>
+              <div class="field">
+                <label for="selPop">Population</label>
+                <select id="selPop"></select>
+              </div>
+              <div class="field">
+                <label for="selGov">Government</label>
+                <select id="selGov"></select>
+              </div>
+              <div class="field">
+                <label for="selLaw">Law Level</label>
+                <select id="selLaw"></select>
+              </div>
+              <div class="field">
+                <label for="selTl">Tech Level (TL)</label>
+                <select id="selTl"></select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="selZone">Travel Zone</label>
+              <select id="selZone">
+                <option value="G">Green (Safe)</option>
+                <option value="A">Amber (Caution)</option>
+                <option value="R">Red (Interdicted)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>PBG (Pop Multiplier / Planetoid Belts / Gas Giants)</label>
+              <div class="grid-3">
+                <input type="number" id="pbgPop" class="mono-input" min="0" max="9" value="7" title="Population Multiplier" />
+                <input type="number" id="pbgBelts" class="mono-input" min="0" max="9" value="0" title="Planetoid Belts" />
+                <input type="number" id="pbgGG" class="mono-input" min="0" max="9" value="2" title="Gas Giants" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Bases (N=Naval, S=Scout, R=Research, T=TAS, C=Consulate, P=Pirate)</label>
+              <div class="chips-wrap" id="basesChips"></div>
+            </div>
+
+            <div class="field">
+              <div class="row-inline" style="justify-content:space-between;">
+                <label>Trade Codes &amp; Remarks</label>
+                <label class="toggle-label" style="font-size:10.5px;color:var(--text-muted);">
+                  <input type="checkbox" id="chkAutoRemarks" checked />
+                  <span>Auto SRD</span>
+                </label>
+              </div>
+              <div class="chips-wrap" id="remarksChips"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. SURFACE GEOLOGY, CLIMATOLOGY & ATMOSPHERE -->
+        <div class="section-card">
+          <div class="section-header" onclick="toggleSection(this)">
+            <span>4. Geology, Biome Realism &amp; Clouds</span>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="section-body">
+            <div class="slider-block">
+              <div class="slider-head">
+                <span class="lbl">Biome Realism (Latitude Climate)</span>
+                <span class="val" id="valBiomeRealism">+85 (Realistic)</span>
+              </div>
+              <input type="range" id="rngBiomeRealism" min="-100" max="100" step="1" value="85" />
+              <div class="realism-ticks">
+                <span>-100 Anti-Realistic</span>
+                <span>0 Mixed</span>
+                <span>+100 Polar Ice/Eq Desert</span>
+              </div>
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <span class="lbl">Terrain Relief (Coastline-Invariant)</span>
+                <span class="val" id="valRoughness">1.00</span>
+              </div>
+              <input type="range" id="rngRoughness" min="0" max="2" step="0.02" value="1.00" />
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <span class="lbl">Continent Tectonic Frequency</span>
+                <span class="val" id="valContinent">1.80</span>
+              </div>
+              <input type="range" id="rngContinent" min="0.7" max="4.0" step="0.05" value="1.80" />
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <span class="lbl">Polar &amp; Alpine Ice Extent</span>
+                <span class="val" id="valIceCap">0.32</span>
+              </div>
+              <input type="range" id="rngIceCap" min="0" max="1" step="0.01" value="0.32" />
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <span class="lbl">Cloud Deck Coverage</span>
+                <span class="val" id="valClouds">0.46</span>
+              </div>
+              <input type="range" id="rngClouds" min="0" max="1" step="0.01" value="0.46" />
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <span class="lbl">Cloud Swirl &amp; Shear</span>
+                <span class="val" id="valSwirl">1.25</span>
+              </div>
+              <input type="range" id="rngSwirl" min="0" max="3" step="0.05" value="1.25" />
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
+                <span class="lbl">Atmospheric Limb Glow</span>
+                <span class="val" id="valAtmoGlow">0.58</span>
+              </div>
+              <input type="range" id="rngAtmoGlow" min="0" max="1.4" step="0.02" value="0.58" />
+            </div>
+
+            <div class="grid-2">
+              <div class="slider-block">
+                <div class="slider-head">
+                  <span class="lbl">Planetary Spin (°)</span>
+                  <span class="val" id="valSpin">0°</span>
+                </div>
+                <input type="range" id="rngSpin" min="-180" max="180" step="1" value="0" />
+              </div>
+              <div class="slider-block">
+                <div class="slider-head">
+                  <span class="lbl">Axial Tilt (°)</span>
+                  <span class="val" id="valTilt">21°</span>
+                </div>
+                <input type="range" id="rngTilt" min="-45" max="45" step="1" value="21" />
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <label class="toggle-label"><input type="checkbox" id="chkCityLights" checked /><span>Night-Side Urban Lights (Pop &amp; TL)</span></label>
+            </div>
+            <div class="toggle-row">
+              <label class="toggle-label"><input type="checkbox" id="chkStarfield" /><span>Subtle Deep-Space Background Stars</span></label>
+            </div>
+            <div class="toggle-row">
+              <label class="toggle-label"><input type="checkbox" id="chkOrbitalHud" /><span>Stamp Cepheus UWP Telemetry on Sphere</span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. SURFACE & BIOME COLOR PALETTE -->
+        <div class="section-card">
+          <div class="section-header" onclick="toggleSection(this)">
+            <span>5. Surface &amp; Biome Color Palette</span>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="section-body">
+            <div class="palette-toolbar">
+              <span class="palette-hint" id="paletteStatusHint">Auto-derived from UWP &amp; Seed</span>
+              <button class="btn btn-sm" id="btnResetAllColors" title="Revert all colors to UWP defaults">↺ Reset All</button>
+            </div>
+            <div class="palette-grid" id="paletteGridContainer"></div>
+          </div>
+        </div>
+
+        <!-- 6. STAR LIGHTING & TERMINATOR -->
+        <div class="section-card">
+          <div class="section-header" onclick="toggleSection(this)">
+            <span>6. Nearest Star Lighting &amp; Shading</span>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="section-body">
+            <div class="light-widget-row">
+              <canvas id="lightPadCanvas" width="120" height="120" title="Drag to move nearest star direction"></canvas>
+              <div class="light-sliders">
+                <div class="slider-block">
+                  <div class="slider-head">
+                    <span class="lbl">Star Azimuth</span>
+                    <span class="val" id="valAzimuth">-32°</span>
+                  </div>
+                  <input type="range" id="rngAzimuth" min="-180" max="180" step="1" value="-32" />
+                </div>
+                <div class="slider-block">
+                  <div class="slider-head">
+                    <span class="lbl">Star Elevation</span>
+                    <span class="val" id="valElevation">+18°</span>
+                  </div>
+                  <input type="range" id="rngElevation" min="-90" max="90" step="1" value="18" />
+                </div>
+              </div>
+            </div>
+
+            <div class="btn-row-3">
+              <button class="btn btn-sm" data-lightpreset="subtle">Subtle (Default)</button>
+              <button class="btn btn-sm" data-lightpreset="crescent">Dramatic Crescent</button>
+              <button class="btn btn-sm" data-lightpreset="noon">Full Day</button>
+            </div>
+
+            <div class="grid-2">
+              <div class="slider-block">
+                <div class="slider-head">
+                  <span class="lbl">Star Intensity</span>
+                  <span class="val" id="valSunInt">1.08</span>
+                </div>
+                <input type="range" id="rngSunInt" min="0.4" max="2.0" step="0.02" value="1.08" />
+              </div>
+              <div class="slider-block">
+                <div class="slider-head">
+                  <span class="lbl">Ambient Space Fill</span>
+                  <span class="val" id="valAmbient">0.14</span>
+                </div>
+                <input type="range" id="rngAmbient" min="0.0" max="0.6" step="0.01" value="0.14" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="slider-block">
+                <div class="slider-head">
+                  <span class="lbl">Terminator Softness</span>
+                  <span class="val" id="valTermSoft">0.16</span>
+                </div>
+                <input type="range" id="rngTermSoft" min="0.02" max="0.45" step="0.01" value="0.16" />
+              </div>
+              <div class="field">
+                <label for="selStarClass">Stellar Spectral Tint</label>
+                <select id="selStarClass">
+                  <option value="#fff7eb" selected>G2V Sol (Warm White)</option>
+                  <option value="#eef6ff">F5V White-Yellow</option>
+                  <option value="#cfe3ff">A0V Blue-White</option>
+                  <option value="#ffd9b3">K5V Orange Dwarf</option>
+                  <option value="#ffb088">M3V Red Dwarf</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7. ARBITRARY RESOLUTION & ANTI-ALIASING -->
+        <div class="section-card">
+          <div class="section-header" onclick="toggleSection(this)">
+            <span>7. Output Resolution &amp; Anti-Aliasing</span>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="section-body">
+            <div class="grid-2">
+              <div class="field">
+                <label for="resWidth">Width (px)</label>
+                <input type="number" id="resWidth" class="mono-input" min="256" max="8192" step="1" value="2160" />
+              </div>
+              <div class="field">
+                <label for="resHeight">Height (px)</label>
+                <input type="number" id="resHeight" class="mono-input" min="256" max="8192" step="1" value="2160" />
+              </div>
+            </div>
+
+            <div class="btn-row-3">
+              <button class="btn btn-sm" data-res="2160x2160">2160×2160</button>
+              <button class="btn btn-sm" data-res="1080x1080">1080×1080</button>
+              <button class="btn btn-sm" data-res="4096x4096">4096×4096</button>
+            </div>
+            <button class="btn btn-sm" id="btnMatchAspect">📐 Match Ideal Projection Aspect Ratio</button>
+
+            <div class="field">
+              <label for="selSsaa">Supersampling Anti-Aliasing (SSAA)</label>
+              <select id="selSsaa">
+                <option value="1">1× Off (Fastest Preview)</option>
+                <option value="2" selected>2×2 Rotated Grid SSAA (4 Samples / px)</option>
+                <option value="3">3×3 Grid SSAA (9 Samples / px)</option>
+                <option value="4">4×4 Ultra SSAA (16 Samples / px)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EXPORT FOOTER -->
+      <div class="sidebar-footer">
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnExportPng">⬇ Export Current PNG</button>
+          <button class="btn" id="btnExportHeightmap">⬇ 8K×4K Heightmap</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm" id="btnExportJson">📄 World JSON</button>
+          <button class="btn btn-sm" id="btnSaveHtml">💾 Save Offline HTML</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT VIEWPORT -->
+    <main class="viewport-pane">
+      <div class="viewport-topbar">
+        <div class="datasheet-line">
+          <span id="hudWorldName" style="font-weight:700;color:#fff;">Regina</span>
+          <span id="hudHex" style="color:var(--text-muted);">1910</span>
+          <span class="uwp-pill" id="hudUwp">A788899-C</span>
+          <span id="hudBases" style="color:#93c5fd;">N S</span>
+          <span id="hudRemarks" style="color:#cbd5e1;">Ri Pa Ph</span>
+          <span id="hudPbg" style="color:var(--text-muted);">702</span>
+          <span class="zone-pill zone-G" id="hudZone">GREEN</span>
+        </div>
+        <div class="render-status" id="renderStatusText">Ready</div>
+      </div>
+
+      <div class="canvas-stage">
+        <canvas id="planetCanvas" width="2160" height="2160"></canvas>
+      </div>
+
+      <div class="viewport-bottombar">
+        <span id="bottomSummaryLeft">Master Spherical Buffer: 8192×4096 (16-bit packed elevation)</span>
+        <span id="bottomSummaryRight">Output: 2160×2160 • 2×2 RGSS Anti-Aliased</span>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast-msg" id="toastMsg"></div>
+
+  <script>
+    "use strict";
+
+    /* =========================================================================
+       1. CEPHEUS ENGINE SRD TABLES & DETERMINISTIC PRNG
+       ========================================================================= */
+    const HEX_CHARS = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+    function toEhex(n) {
+      const idx = Math.max(0, Math.min(HEX_CHARS.length - 1, Math.round(n)));
+      return HEX_CHARS[idx];
+    }
+
+    function fromEhex(ch) {
+      const idx = HEX_CHARS.indexOf(String(ch || "0").toUpperCase());
+      return idx >= 0 ? idx : 0;
+    }
+
+    const SIZE_LABELS = [
+      "0 — Asteroid / Belt (<1,000 km)",
+      "1 — 1,600 km (0.12 G)",
+      "2 — 3,200 km (0.25 G)",
+      "3 — 4,800 km (0.38 G)",
+      "4 — 6,400 km (0.50 G)",
+      "5 — 8,000 km (0.63 G)",
+      "6 — 9,600 km (0.75 G)",
+      "7 — 11,200 km (0.88 G)",
+      "8 — 12,800 km (1.00 G)",
+      "9 — 14,400 km (1.12 G)",
+      "A — 16,000 km (1.25 G)"
+    ];
+
+    const ATMO_LABELS = [
+      "0 — None (Vacuum)",
+      "1 — Trace",
+      "2 — Very Thin, Tainted",
+      "3 — Very Thin",
+      "4 — Thin, Tainted",
+      "5 — Thin",
+      "6 — Standard",
+      "7 — Standard, Tainted",
+      "8 — Dense",
+      "9 — Dense, Tainted",
+      "A — Exotic",
+      "B — Corrosive",
+      "C — Insidious",
+      "D — Dense, High",
+      "E — Thin, Low",
+      "F — Unusual"
+    ];
+
+    const HYDRO_LABELS = [
+      "0 — 0%–5% (Desert World)",
+      "1 — 6%–15% (Dry World)",
+      "2 — 16%–25%",
+      "3 — 26%–35%",
+      "4 — 36%–45%",
+      "5 — 46%–55%",
+      "6 — 56%–65%",
+      "7 — 66%–75% (Earth-like)",
+      "8 — 76%–85%",
+      "9 — 86%–95%",
+      "A — 96%–100% (Water World)"
+    ];
+
+    const POP_LABELS = [
+      "0 — Uninhabited",
+      "1 — Few (10+)",
+      "2 — Hundreds (100+)",
+      "3 — Thousands (1,000+)",
+      "4 — Tens of Thousands",
+      "5 — Hundreds of Thousands",
+      "6 — Millions",
+      "7 — Tens of Millions",
+      "8 — Hundreds of Millions",
+      "9 — Billions",
+      "A — Tens of Billions",
+      "B — Hundreds of Billions",
+      "C — Trillions"
+    ];
+
+    const GOV_LABELS = [
+      "0 — None",
+      "1 — Company / Corporation",
+      "2 — Participating Democracy",
+      "3 — Self-Perpetuating Oligarchy",
+      "4 — Representative Democracy",
+      "5 — Feudal Technocracy",
+      "6 — Captive Government",
+      "7 — Balkanized",
+      "8 — Civil Service Bureaucracy",
+      "9 — Impersonal Bureaucracy",
+      "A — Charismatic Dictator",
+      "B — Non-Charismatic Leader",
+      "C — Charismatic Oligarchy",
+      "D — Religious Dictatorship",
+      "E — Religious Autocracy",
+      "F — Totalitarian Oligarchy"
+    ];
+
+    const LAW_LABELS = [
+      "0 — No Restrictions",
+      "1 — Body Pistols, Explosives, Poison Gas Banned",
+      "2 — Portable Energy Weapons Banned",
+      "3 — Military Weapons Banned",
+      "4 — Light Assault Weapons Banned",
+      "5 — Personal Concealable Weapons Banned",
+      "6 — All Firearms Banned",
+      "7 — Shotguns Banned",
+      "8 — Blade Weapons Controlled",
+      "9 — Any Weapons Outside Home Banned",
+      "A — Weapon Possession Banned",
+      "B — Rigid Control of Civilian Movement",
+      "C — Unrestricted Invasion of Privacy",
+      "D — Paramilitary Law Enforcement",
+      "E — Full-Fledged Police State",
+      "F — All Facets of Daily Life Rigidly Controlled"
+    ];
+
+    const TL_LABELS = [
+      "0 — Primitive",
+      "1 — Bronze / Iron Age",
+      "2 — Renaissance",
+      "3 — Industrial",
+      "4 — Mechanized",
+      "5 — Broadcast / Atomic",
+      "6 — Fission / Early Space",
+      "7 — Miniaturized Electronics",
+      "8 — Superconductors / Gravitics",
+      "9 — Jump-1 / Fusion",
+      "A — Jump-2 / Orbital",
+      "B — Jump-2 / AI",
+      "C — Jump-3 / Weather Control",
+      "D — Jump-4 / Battle Dress",
+      "E — Jump-5 / Meson",
+      "F — Jump-6 / Black Globe",
+      "G — Ultra-Tech"
+    ];
+
+    const ALL_BASES = ["N", "S", "R", "T", "C", "P"];
+    const ALL_REMARKS = [
+      "Ag", "As", "Ba", "De", "Fl", "Ga", "Hi", "Ht", "Ic",
+      "In", "Lo", "Lt", "Na", "Ni", "Po", "Ri", "Va", "Wa"
+    ];
+
+    const SAMPLE_NAMES = [
+      "Regina", "Efate", "Jenghe", "Roup", "Feri", "Boughene", "jewell",
+      "Mora", "Trin", "Rhylanor", "Porozlo", "Lunion", "Glisten", "Tarsus",
+      "Collace", "Mertactor", "Paya", "Aramis", "olokun", "Vilis", "Garda-Vilis"
+    ];
+
+    // xmur3 string hash + Mulberry32 deterministic PRNG
+    function xmur3(str) {
+      let h = 1779033703 ^ str.length;
+      for (let i = 0; i < str.length; i++) {
+        h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+        h = (h << 13) | (h >>> 19);
+      }
+      return function () {
+        h = Math.imul(h ^ (h >>> 16), 2246822507);
+        h = Math.imul(h ^ (h >>> 13), 3266489909);
+        return (h ^= h >>> 16) >>> 0;
+      };
+    }
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function createRng(seedStr) {
+      const seedFn = xmur3(String(seedStr));
+      const next = mulberry32(seedFn());
+      return {
+        next,
+        d6: () => Math.floor(next() * 6) + 1,
+        roll2d6: () => Math.floor(next() * 6) + 1 + Math.floor(next() * 6) + 1
+      };
+    }
+
+    /* =========================================================================
+       2. CENTRAL APPLICATION STATE
+       ========================================================================= */
+    const state = {
+      worldName: "Regina",
+      hexLoc: "1910",
+      seed: "CEPHEUS-1910-A788899-C",
+
+      uwp: {
+        starport: "A",
+        size: 7,
+        atmo: 8,
+        hydro: 8,
+        pop: 8,
+        gov: 9,
+        law: 9,
+        tl: 12
+      },
+      bases: new Set(["N", "S"]),
+      remarks: new Set(),
+      autoRemarks: true,
+      zone: "G",
+      pbg: { popMult: 7, belts: 0, gasGiants: 2 },
+
+      // Projection & Master Heightmap settings
+      projection: 0,         // 0=Space Sphere, 1=Equal-Area, 2=Traveller Hex, 3=Raw Heightmap
+      masterWidth: 8192,     // 8192 (8Kx4K) or 4096 (4Kx2K)
+      cylType: 0,            // 0=Lambert (pi:1), 1=Behrmann/2:1 Equal-Area, 2=Equirectangular
+      mapHillshade: true,
+      mapClouds: false,
+      mapGrid: false,
+
+      icosaTheme: 0,         // 0=Dark Space, 1=Parchment, 2=Transparent BG + Black Lines
+      icosaStyle: 0,         // 0=Continuous Terrain, 1=Discrete Hex Cells
+      icosaHexDiv: 0,        // 0=Auto from Size, else integer subdivisions per triangle edge
+      icosaHexLines: true,
+      icosaHillshade: true,
+      icosaHeader: true,
+
+      // Surface, Climatology & Atmosphere
+      biomeRealism: 85,      // -100 (Anti-realistic) .. 0 (Mixed) .. +100 (Very realistic)
+      terrainRoughness: 1.0, // Coastline-invariant relief [0..2]
+      continentScale: 1.8,
+      iceCap: 0.32,
+      cloudDensity: 0.46,
+      cloudSwirl: 1.25,
+      atmoGlow: 0.58,
+      spinDeg: 0,
+      axialTilt: 21,
+      cityLights: true,
+      starfield: false,
+      orbitalHud: false,
+
+      // Optional manual sRGB hex overrides for biome/ocean/ice/cloud/atmo colors (null = UWP default)
+      colorOverrides: {
+        iceColor: null,
+        landLush: null,
+        landTemperate: null,
+        landArid: null,
+        landTundra: null,
+        landHigh: null,
+        oceanDeep: null,
+        oceanShallow: null,
+        cloudTint: null,
+        atmoColor: null
+      },
+
+      // Nearest Star Lighting (default = subtle 3/4 space shading)
+      sunAzimuth: -32,
+      sunElevation: 18,
+      sunIntensity: 1.08,
+      ambientFill: 0.14,
+      terminatorSoft: 0.16,
+      starColorHex: "#fff7eb",
+
+      // Output Resolution & SSAA
+      width: 2160,
+      height: 2160,
+      ssaa: 2
+    };
+
+    /* =========================================================================
+       3. CEPHEUS SRD TRADE REMARKS & 2D6 WORLD GENERATOR
+       ========================================================================= */
+    function deriveCepheusRemarks(u) {
+      const r = new Set();
+      if (u.atmo >= 4 && u.atmo <= 9 && u.hydro >= 4 && u.hydro <= 8 && u.pop >= 5 && u.pop <= 7) r.add("Ag");
+      if (u.size === 0 && u.atmo === 0 && u.hydro === 0) r.add("As");
+      if (u.pop === 0 && u.gov === 0 && u.law === 0) r.add("Ba");
+      if (u.atmo >= 2 && u.hydro === 0) r.add("De");
+      if (u.atmo >= 10 && u.hydro >= 1) r.add("Fl");
+      if (u.size >= 5 && u.atmo >= 4 && u.atmo <= 9 && u.hydro >= 4 && u.hydro <= 8) r.add("Ga");
+      if (u.pop >= 9) r.add("Hi");
+      if (u.tl >= 12) r.add("Ht");
+      if ((u.atmo === 0 || u.atmo === 1) && u.hydro >= 1) r.add("Ic");
+      if ([0, 1, 2, 4, 7, 9].includes(u.atmo) && u.pop >= 9) r.add("In");
+      if (u.pop >= 1 && u.pop <= 3) r.add("Lo");
+      if (u.tl <= 5 && u.pop >= 1) r.add("Lt");
+      if (u.atmo <= 3 && u.hydro <= 3 && u.pop >= 6) r.add("Na");
+      if (u.pop >= 4 && u.pop <= 6) r.add("Ni");
+      if (u.atmo >= 2 && u.atmo <= 5 && u.hydro <= 3) r.add("Po");
+      if ((u.atmo === 6 || u.atmo === 8) && u.pop >= 6 && u.pop <= 8) r.add("Ri");
+      if (u.atmo === 0) r.add("Va");
+      if (u.hydro === 10) r.add("Wa");
+      return r;
+    }
+
+    function formatUwpString(u) {
+      return (
+        u.starport +
+        toEhex(u.size) +
+        toEhex(u.atmo) +
+        toEhex(u.hydro) +
+        toEhex(u.pop) +
+        toEhex(u.gov) +
+        toEhex(u.law) +
+        "-" +
+        toEhex(u.tl)
+      );
+    }
+
+    function parseUwpString(str) {
+      const clean = String(str || "").trim().toUpperCase().replace(/\s+/g, "");
+      const m = clean.match(/^([ABCDEX])([0-9A-Z])([0-9A-Z])([0-9A-Z])([0-9A-Z])([0-9A-Z])([0-9A-Z])-?([0-9A-Z])$/);
+      if (!m) return null;
+      return {
+        starport: m[1],
+        size: Math.min(10, fromEhex(m[2])),
+        atmo: Math.min(15, fromEhex(m[3])),
+        hydro: Math.min(10, fromEhex(m[4])),
+        pop: Math.min(12, fromEhex(m[5])),
+        gov: Math.min(15, fromEhex(m[6])),
+        law: Math.min(15, fromEhex(m[7])),
+        tl: Math.min(16, fromEhex(m[8]))
+      };
+    }
+
+    function syncVisualDefaultsFromUwp() {
+      const u = state.uwp;
+      // Cloud coverage driven by atmosphere & hydrographics
+      if (u.atmo === 0) {
+        state.cloudDensity = 0.0;
+        state.atmoGlow = 0.0;
+      } else if (u.atmo === 1) {
+        state.cloudDensity = 0.04;
+        state.atmoGlow = 0.16;
+      } else if (u.atmo <= 3) {
+        state.cloudDensity = Math.min(0.25, 0.06 + u.hydro * 0.02);
+        state.atmoGlow = 0.30;
+      } else if (u.atmo === 11 || u.atmo === 12) {
+        state.cloudDensity = 0.88;
+        state.atmoGlow = 0.85;
+      } else {
+        state.cloudDensity = Math.min(0.82, Math.max(0.12, 0.16 + (u.hydro / 10) * 0.48 + (u.atmo >= 8 ? 0.12 : 0)));
+        state.atmoGlow = u.atmo >= 8 ? 0.72 : 0.56;
+      }
+
+      // Ice cap baseline
+      if (state.remarks.has("Ic")) {
+        state.iceCap = 0.75;
+      } else if (u.hydro === 0 && u.atmo === 0) {
+        state.iceCap = 0.0;
+      } else if (u.atmo === 11 || u.atmo === 12) {
+        state.iceCap = 0.0;
+      } else {
+        state.iceCap = u.hydro > 0 ? 0.30 : 0.08;
+      }
+    }
+
+    function rollRandomCepheusWorld() {
+      const randSeed = "CEPHEUS-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+      const rng = createRng(randSeed);
+
+      const size = Math.max(0, rng.roll2d6() - 2);
+      let atmo = size === 0 ? 0 : Math.max(0, Math.min(15, rng.roll2d6() - 7 + size));
+
+      let hydro = 0;
+      if (size >= 2) {
+        let dm = 0;
+        if (atmo <= 1 || (atmo >= 10 && atmo <= 12)) dm -= 4;
+        hydro = Math.max(0, Math.min(10, rng.roll2d6() - 7 + size + dm));
+      }
+
+      const pop = Math.max(0, rng.roll2d6() - 2);
+      const gov = pop === 0 ? 0 : Math.max(0, Math.min(15, rng.roll2d6() - 7 + pop));
+      const law = pop === 0 ? 0 : Math.max(0, Math.min(15, rng.roll2d6() - 7 + gov));
+
+      const spRoll = rng.roll2d6();
+      let starport = "X";
+      if (spRoll <= 2) starport = "X";
+      else if (spRoll <= 4) starport = "E";
+      else if (spRoll <= 6) starport = "D";
+      else if (spRoll <= 8) starport = "C";
+      else if (spRoll <= 10) starport = "B";
+      else starport = "A";
+
+      let tlDm = 0;
+      if (starport === "A") tlDm += 6;
+      else if (starport === "B") tlDm += 4;
+      else if (starport === "C") tlDm += 2;
+      else if (starport === "X") tlDm -= 4;
+      if (size <= 1) tlDm += 2;
+      else if (size <= 4) tlDm += 1;
+      if (atmo <= 3 || atmo >= 10) tlDm += 1;
+      if (hydro === 0 || hydro === 9) tlDm += 1;
+      else if (hydro === 10) tlDm += 2;
+      if (pop >= 1 && pop <= 5) tlDm += 1;
+      else if (pop === 9) tlDm += 2;
+      else if (pop >= 10) tlDm += 4;
+      if (gov === 0 || gov === 5) tlDm += 1;
+      else if (gov === 7) tlDm += 2;
+      else if (gov === 13 || gov === 14) tlDm -= 2;
+
+      const tl = pop === 0 ? 0 : Math.max(0, Math.min(16, rng.d6() + tlDm));
+
+      const bases = new Set();
+      if ((starport === "A" || starport === "B") && rng.roll2d6() >= 8) bases.add("N");
+      if (starport !== "E" && starport !== "X") {
+        let sDm = starport === "A" ? -3 : starport === "B" ? -2 : starport === "C" ? -1 : 0;
+        if (rng.roll2d6() + sDm >= 7) bases.add("S");
+      }
+      if (starport === "A" && rng.roll2d6() >= 8) bases.add("R");
+      if ((starport === "A" || starport === "B") && rng.roll2d6() >= 6) bases.add("T");
+      if (!bases.has("N") && starport !== "A" && starport !== "X" && rng.roll2d6() >= 12) bases.add("P");
+
+      let zone = "G";
+      if (atmo >= 10 || [0, 7, 10].includes(gov) || law === 0 || law >= 9) {
+        if (rng.roll2d6() >= 9) zone = "A";
+      }
+      if (zone === "A" && rng.roll2d6() >= 11) zone = "R";
+
+      const popMult = pop === 0 ? 0 : Math.max(1, Math.min(9, Math.floor(rng.next() * 9) + 1));
+      const belts = rng.roll2d6() >= 8 ? Math.floor(rng.next() * 3) + 1 : 0;
+      const gasGiants = rng.roll2d6() >= 5 ? Math.floor(rng.next() * 4) + 1 : 0;
+
+      const col = String(Math.floor(rng.next() * 32) + 1).padStart(2, "0");
+      const row = String(Math.floor(rng.next() * 40) + 1).padStart(2, "0");
+      const rawName = SAMPLE_NAMES[Math.floor(rng.next() * SAMPLE_NAMES.length)];
+      const worldName = rawName.charAt(0).toUpperCase() + rawName.slice(1) + "-" + toEhex(Math.floor(rng.next() * 14) + 1);
+
+      state.worldName = worldName;
+      state.hexLoc = col + row;
+      state.uwp = { starport, size, atmo, hydro, pop, gov, law, tl };
+      state.bases = bases;
+      state.zone = zone;
+      state.pbg = { popMult, belts, gasGiants };
+      if (state.autoRemarks) {
+        state.remarks = deriveCepheusRemarks(state.uwp);
+      }
+      state.seed = `${state.hexLoc}-${formatUwpString(state.uwp)}-${Math.floor(rng.next() * 9999)}`;
+
+      syncVisualDefaultsFromUwp();
+      invalidateMasterHeightmap();
+      syncAllControlsFromState();
+      scheduleRender(15);
+    }
+
+    /* =========================================================================
+       4. BIOME & ATMOSPHERE PALETTE GENERATOR + USER COLOR OVERRIDES
+       ========================================================================= */
+    const PALETTE_SWATCH_DEFS = [
+      { key: "iceColor",      label: "Ice & Snow" },
+      { key: "landLush",      label: "Lush Flora" },
+      { key: "landTemperate", label: "Steppe / Olive" },
+      { key: "landArid",      label: "Arid / Ochre" },
+      { key: "landTundra",    label: "Tundra / Taiga" },
+      { key: "landHigh",      label: "Mountain Rock" },
+      { key: "oceanDeep",     label: "Deep Ocean" },
+      { key: "oceanShallow",  label: "Shallow Shelf" },
+      { key: "cloudTint",     label: "Cloud Deck" },
+      { key: "atmoColor",     label: "Atmo Glow" }
+    ];
+
+    function hexToRgbNorm(hex) {
+      const clean = String(hex || "#ffffff").replace("#", "");
+      const num = parseInt(clean, 16);
+      const safe = Number.isNaN(num) ? 0xffffff : num;
+      return [((safe >> 16) & 255) / 255, ((safe >> 8) & 255) / 255, (safe & 255) / 255];
+    }
+
+    // Converts linear shader RGB [0..1] to display sRGB hex (#rrggbb)
+    function linearRgbToHex(rgb) {
+      const toByte = (lin) => {
+        const srgb = Math.pow(Math.max(0, Math.min(1, lin)), 1 / 2.2);
+        return Math.round(srgb * 255).toString(16).padStart(2, "0");
+      };
+      return `#${toByte(rgb[0])}${toByte(rgb[1])}${toByte(rgb[2])}`;
+    }
+
+    // Converts display sRGB hex (#rrggbb) from HTML picker back to linear shader RGB [0..1]
+    function srgbHexToLinearRgb(hex) {
+      const srgb = hexToRgbNorm(hex);
+      return srgb.map((c) => Math.pow(Math.max(0, Math.min(1, c)), 2.2));
+    }
+
+    function computeAutoPlanetPalette() {
+      const u = state.uwp;
+      const rem = state.remarks;
+      const rng = createRng(state.seed + "-palette").next;
+
+      let atmoColor = [0.28, 0.57, 1.0];
+      let oceanDeep = [0.015, 0.068, 0.20];
+      let oceanShallow = [0.055, 0.26, 0.44];
+      let landLush = [0.09, 0.29, 0.10];
+      let landTemperate = [0.24, 0.36, 0.16];
+      let landArid = [0.64, 0.51, 0.32];
+      let landTundra = [0.34, 0.36, 0.30];
+      let landHigh = [0.40, 0.37, 0.35];
+      let cloudTint = [0.96, 0.97, 0.99];
+      let iceColor = [0.92, 0.95, 0.98];
+
+      const jitter = (arr, amt = 0.03) =>
+        arr.map((c) => Math.max(0.01, Math.min(1.0, c + (rng() - 0.5) * amt)));
+
+      if (u.atmo === 0 || u.atmo === 1) {
+        atmoColor = [0.55, 0.62, 0.72];
+        if (rem.has("Ic") || u.hydro >= 4) {
+          oceanDeep = [0.40, 0.49, 0.60];
+          oceanShallow = [0.60, 0.69, 0.78];
+          landLush = [0.50, 0.53, 0.57];
+          landTemperate = [0.56, 0.58, 0.62];
+          landArid = [0.62, 0.64, 0.68];
+          landTundra = [0.66, 0.69, 0.74];
+          landHigh = [0.76, 0.78, 0.82];
+        } else {
+          const ironTone = rng() * 0.10;
+          landLush = [0.22 + ironTone, 0.20, 0.19];
+          landTemperate = [0.30 + ironTone, 0.28, 0.26];
+          landArid = [0.40 + ironTone, 0.36, 0.33];
+          landTundra = [0.33 + ironTone, 0.31, 0.30];
+          landHigh = [0.52 + ironTone, 0.49, 0.46];
+        }
+      } else if (u.atmo <= 3) {
+        atmoColor = u.atmo === 2 ? [0.78, 0.55, 0.38] : [0.52, 0.68, 0.92];
+        oceanDeep = [0.04, 0.11, 0.20];
+        oceanShallow = [0.10, 0.24, 0.34];
+        landLush = [0.38, 0.26, 0.17];
+        landTemperate = [0.50, 0.29, 0.18];
+        landArid = [0.65, 0.38, 0.22];
+        landTundra = [0.42, 0.33, 0.28];
+        landHigh = [0.46, 0.33, 0.26];
+        cloudTint = [0.94, 0.88, 0.82];
+      } else if (u.atmo <= 5) {
+        atmoColor = u.atmo === 4 ? [0.48, 0.72, 0.76] : [0.36, 0.64, 0.98];
+        landLush = u.hydro >= 3 ? [0.15, 0.31, 0.14] : [0.44, 0.36, 0.24];
+        landTemperate = [0.38, 0.37, 0.23];
+        landArid = [0.66, 0.52, 0.33];
+      } else if (u.atmo <= 9) {
+        const tainted = u.atmo === 7 || u.atmo === 9;
+        atmoColor = tainted ? [0.40, 0.72, 0.78] : [0.27, 0.56, 1.0];
+        if (rem.has("De") || u.hydro === 0) {
+          landLush = [0.44, 0.37, 0.22];
+          landTemperate = [0.58, 0.45, 0.27];
+          landArid = [0.74, 0.57, 0.35];
+        } else if (u.pop === 0 && rem.has("Ba")) {
+          landLush = [0.22, 0.30, 0.20];
+          landTemperate = [0.38, 0.36, 0.27];
+        }
+        if (tainted) cloudTint = [0.94, 0.95, 0.89];
+      } else if (u.atmo === 10) {
+        atmoColor = [0.24, 0.78, 0.74];
+        oceanDeep = [0.04, 0.16, 0.19];
+        oceanShallow = [0.11, 0.35, 0.36];
+        landLush = [0.16, 0.32, 0.34];
+        landTemperate = [0.32, 0.28, 0.36];
+        landArid = [0.56, 0.44, 0.32];
+        landTundra = [0.38, 0.42, 0.44];
+        landHigh = [0.55, 0.50, 0.46];
+        cloudTint = [0.89, 0.95, 0.93];
+      } else if (u.atmo === 11) {
+        atmoColor = [0.92, 0.68, 0.26];
+        oceanDeep = [0.28, 0.18, 0.05];
+        oceanShallow = [0.48, 0.33, 0.10];
+        landLush = [0.36, 0.24, 0.11];
+        landTemperate = [0.46, 0.33, 0.15];
+        landArid = [0.62, 0.46, 0.20];
+        landTundra = [0.40, 0.32, 0.18];
+        landHigh = [0.45, 0.35, 0.22];
+        cloudTint = [0.93, 0.83, 0.56];
+      } else if (u.atmo === 12) {
+        atmoColor = [0.76, 0.84, 0.28];
+        oceanDeep = [0.22, 0.14, 0.06];
+        oceanShallow = [0.44, 0.32, 0.12];
+        landLush = [0.35, 0.24, 0.15];
+        landTemperate = [0.46, 0.34, 0.18];
+        landArid = [0.60, 0.47, 0.24];
+        landTundra = [0.44, 0.39, 0.25];
+        landHigh = [0.62, 0.52, 0.34];
+        cloudTint = [0.88, 0.88, 0.62];
+      }
+
+      return {
+        atmoColor: jitter(atmoColor, 0.03),
+        oceanDeep: jitter(oceanDeep, 0.02),
+        oceanShallow: jitter(oceanShallow, 0.025),
+        landLush: jitter(landLush, 0.03),
+        landTemperate: jitter(landTemperate, 0.03),
+        landArid: jitter(landArid, 0.03),
+        landTundra: jitter(landTundra, 0.03),
+        landHigh: jitter(landHigh, 0.03),
+        cloudTint,
+        iceColor
+      };
+    }
+
+    function computePlanetPalette() {
+      const base = computeAutoPlanetPalette();
+      const out = {};
+      PALETTE_SWATCH_DEFS.forEach(({ key }) => {
+        const customHex = state.colorOverrides[key];
+        out[key] = customHex ? srgbHexToLinearRgb(customHex) : base[key];
+      });
+      return out;
+    }
+
+    function buildPaletteControlsDOM() {
+      const container = document.getElementById("paletteGridContainer");
+      if (!container) return;
+      container.innerHTML = "";
+
+      PALETTE_SWATCH_DEFS.forEach(({ key, label }) => {
+        const card = document.createElement("div");
+        card.className = "swatch-card";
+        card.id = `swatchCard_${key}`;
+
+        const input = document.createElement("input");
+        input.type = "color";
+        input.id = `swatchInput_${key}`;
+        input.title = `Adjust ${label} color`;
+
+        const meta = document.createElement("div");
+        meta.className = "swatch-meta";
+
+        const titleEl = document.createElement("span");
+        titleEl.className = "swatch-title";
+        titleEl.textContent = label;
+
+        const hexEl = document.createElement("span");
+        hexEl.className = "swatch-hex";
+        hexEl.id = `swatchHex_${key}`;
+
+        meta.appendChild(titleEl);
+        meta.appendChild(hexEl);
+
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "swatch-reset";
+        resetBtn.id = `swatchReset_${key}`;
+        resetBtn.textContent = "↺";
+        resetBtn.title = `Reset ${label} to UWP default`;
+
+        input.addEventListener("input", (e) => {
+          state.colorOverrides[key] = e.target.value.toLowerCase();
+          syncPaletteControlsUI();
+          scheduleRender(16);
+        });
+
+        resetBtn.addEventListener("click", () => {
+          state.colorOverrides[key] = null;
+          syncPaletteControlsUI();
+          scheduleRender(16);
+        });
+
+        card.appendChild(input);
+        card.appendChild(meta);
+        card.appendChild(resetBtn);
+        container.appendChild(card);
+      });
+    }
+
+    function syncPaletteControlsUI() {
+      const container = document.getElementById("paletteGridContainer");
+      if (!container) return;
+      if (!container.children.length) {
+        buildPaletteControlsDOM();
+      }
+
+      const autoPalette = computeAutoPlanetPalette();
+      let overrideCount = 0;
+
+      PALETTE_SWATCH_DEFS.forEach(({ key }) => {
+        const overrideHex = state.colorOverrides[key];
+        const autoHex = linearRgbToHex(autoPalette[key]);
+        const activeHex = (overrideHex || autoHex).toLowerCase();
+        const isOverridden = Boolean(overrideHex);
+        if (isOverridden) overrideCount++;
+
+        const card = document.getElementById(`swatchCard_${key}`);
+        const input = document.getElementById(`swatchInput_${key}`);
+        const hexEl = document.getElementById(`swatchHex_${key}`);
+        const resetBtn = document.getElementById(`swatchReset_${key}`);
+
+        if (card) card.classList.toggle("overridden", isOverridden);
+        if (input && input.value.toLowerCase() !== activeHex) input.value = activeHex;
+        if (hexEl) hexEl.textContent = isOverridden ? `${activeHex.toUpperCase()} • Custom` : `${activeHex.toUpperCase()} • Auto`;
+        if (resetBtn) resetBtn.disabled = !isOverridden;
+      });
+
+      const hint = document.getElementById("paletteStatusHint");
+      if (hint) {
+        hint.textContent = overrideCount > 0
+          ? `${overrideCount} custom color${overrideCount > 1 ? "s" : ""} active`
+          : "Auto-derived from UWP & Seed";
+      }
+
+      const resetAllBtn = document.getElementById("btnResetAllColors");
+      if (resetAllBtn) {
+        resetAllBtn.disabled = overrideCount === 0;
+      }
+    }
+
+    /* =========================================================================
+       5. WEBGL SHADERS: 8K×4K 16-BIT SPHERICAL MASTER BAKER & MULTI-PROJECTION
+       ========================================================================= */
+    const VERTEX_SHADER_SRC = `
+      attribute vec2 a_pos;
+      void main() {
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+
+    // Shared 3D Simplex Noise + FBM + Ridged Multifractal + 3D Cellular Craters
+    const GLSL_NOISE_LIB = `
+      vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
+      vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+      float snoise(vec3 v) {
+        const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+        const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+        vec3 i  = floor(v + dot(v, C.yyy));
+        vec3 x0 = v - i + dot(i, C.xxx);
+        vec3 g = step(x0.yzx, x0.xyz);
+        vec3 l = 1.0 - g;
+        vec3 i1 = min(g.xyz, l.zxy);
+        vec3 i2 = max(g.xyz, l.zxy);
+        vec3 x1 = x0 - i1 + C.xxx;
+        vec3 x2 = x0 - i2 + C.yyy;
+        vec3 x3 = x0 - D.yyy;
+        i = mod289(i);
+        vec4 p = permute(permute(permute(
+                  i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+        float n_ = 0.142857142857;
+        vec3 ns = n_ * D.wyz - D.xzx;
+        vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+        vec4 x_ = floor(j * ns.z);
+        vec4 y_ = floor(j - 7.0 * x_);
+        vec4 x = x_ * ns.x + ns.yyyy;
+        vec4 y = y_ * ns.x + ns.yyyy;
+        vec4 h = 1.0 - abs(x) - abs(y);
+        vec4 b0 = vec4(x.xy, y.xy);
+        vec4 b1 = vec4(x.zw, y.zw);
+        vec4 s0 = floor(b0) * 2.0 + 1.0;
+        vec4 s1 = floor(b1) * 2.0 + 1.0;
+        vec4 sh = -step(h, vec4(0.0));
+        vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+        vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+        vec3 p0 = vec3(a0.xy, h.x);
+        vec3 p1 = vec3(a0.zw, h.y);
+        vec3 p2 = vec3(a1.xy, h.z);
+        vec3 p3 = vec3(a1.zw, h.w);
+        vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+        p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+        vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+        m = m * m;
+        return 42.0 * dot(m * m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+      }
+
+      float fbm(vec3 p, int octaves) {
+        float val = 0.0;
+        float amp = 0.5;
+        float freq = 1.0;
+        for (int i = 0; i < 8; i++) {
+          if (i >= octaves) break;
+          val += amp * snoise(p * freq);
+          freq *= 2.03;
+          amp *= 0.5;
+        }
+        return val;
+      }
+
+      float ridgedFbm(vec3 p, int octaves) {
+        float sum = 0.0;
+        float amp = 0.5;
+        float freq = 1.0;
+        float prev = 1.0;
+        for (int i = 0; i < 7; i++) {
+          if (i >= octaves) break;
+          float n = 1.0 - abs(snoise(p * freq));
+          n = n * n;
+          sum += n * amp * prev;
+          prev = clamp(n * 1.4, 0.2, 1.0);
+          freq *= 2.12;
+          amp *= 0.5;
+        }
+        return sum;
+      }
+
+      vec3 hash33(vec3 p) {
+        p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+        p += dot(p, p.yxz + 33.33);
+        return fract((p.xxy + p.yxx) * p.zyx);
+      }
+
+      float craterField(vec3 p) {
+        vec3 ip = floor(p);
+        vec3 fp = fract(p);
+        float minDist = 1.5;
+        for (int z = -1; z <= 1; z++) {
+          for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+              vec3 neighbor = vec3(float(x), float(y), float(z));
+              vec3 pt = hash33(ip + neighbor);
+              vec3 diff = neighbor + pt - fp;
+              float d = length(diff);
+              minDist = min(minDist, d);
+            }
+          }
+        }
+        float bowl = smoothstep(0.0, 0.42, minDist) - 1.0;
+        float rim = exp(-pow((minDist - 0.43) * 11.0, 2.0)) * 0.34;
+        return bowl * 0.55 + rim;
+      }
+    `;
+
+    /**
+     * PASS 1: Bakes relief-independent 16-bit base spherical elevation + ridge + moisture
+     * directly on the 3D unit sphere into an 8192x4096 equirectangular RGBA8 FBO.
+     * R = floor(h * 65535 / 256) / 255, G = mod(h * 65535, 256) / 255
+     * B = tectonic ridge mask [0..1], A = moisture noise [0..1]
+     */
+    const BAKE_FRAGMENT_SHADER_SRC = `
+      precision highp float;
+
+      uniform vec2 u_bakeRes;
+      uniform vec3 u_seedA;
+      uniform vec3 u_seedB;
+      uniform float u_continentScale;
+      uniform float u_craterWeight;
+
+      ${GLSL_NOISE_LIB}
+
+      const float PI = 3.141592653589793;
+
+      void main() {
+        // gl_FragCoord.xy is already in full FBO coordinates across gl.viewport(tx, ty, tw, th)
+        vec2 uv = gl_FragCoord.xy / u_bakeRes;
+
+        float lon = (uv.x - 0.5) * 2.0 * PI;
+        float lat = (uv.y - 0.5) * PI;
+        float cosLat = cos(lat);
+        vec3 sp = vec3(cosLat * sin(lon), sin(lat), cosLat * cos(lon));
+
+        // Domain-warped 3D tectonic continent base (independent of Terrain Relief!)
+        vec3 q = sp * u_continentScale + u_seedA;
+        vec3 warp = vec3(
+          fbm(q + vec3(1.7, 9.2, 3.4), 4),
+          fbm(q + vec3(8.3, 2.8, 5.1), 4),
+          fbm(q + vec3(4.1, 6.4, 7.9), 4)
+        );
+
+        float baseContinent = fbm(q + 0.42 * warp, 7);
+        float fineDetail = fbm(sp * (u_continentScale * 5.5) + u_seedB, 5) * 0.14;
+        float ridge = ridgedFbm(sp * (u_continentScale * 3.1) + u_seedB * 0.7 + warp * 0.25, 6);
+
+        float craters = 0.0;
+        if (u_craterWeight > 0.001) {
+          craters = (craterField(sp * 8.5 + u_seedA * 0.3) * 0.65 +
+                     craterField(sp * 21.0 + u_seedB * 0.5) * 0.35) * u_craterWeight;
+        }
+
+        // Normalize base height cleanly into [0.04 .. 0.96]
+        float rawH = 0.50 + baseContinent * 0.46 + fineDetail + (ridge - 0.45) * 0.11 + craters * 0.18;
+        float h01 = clamp(rawH, 0.01, 0.99);
+
+        // Pack 16-bit unsigned integer into R (high byte) and G (low byte)
+        float h16 = floor(h01 * 65535.0 + 0.5);
+        float hi = floor(h16 / 256.0);
+        float lo = h16 - hi * 256.0;
+
+        float moist = clamp(0.5 + 0.78 * fbm(sp * 3.4 + u_seedB * 1.3, 5), 0.0, 1.0);
+        float ridgeClamped = clamp(ridge, 0.0, 1.0);
+
+        gl_FragColor = vec4(hi / 255.0, lo / 255.0, ridgeClamped, moist);
+      }
+    `;
+
+    /**
+     * PASS 2: Multi-Projection Planet & Cartography View Shader
+     * Supports:
+     *   0 = Space Sphere (with atmosphere limb scattering, 3D clouds, city lights, specular oceans)
+     *   1 = Equal-Area Cylindrical (Lambert pi:1, Behrmann 2:1, or Equirectangular)
+     *   2 = Traveller-style 20-Triangle Icosahedral World Hex Net (Dark, Parchment, or Transparent+Black)
+     *   3 = Raw 8K×4K Master 16-Bit Greyscale Heightmap
+     */
+    const VIEW_FRAGMENT_SHADER_SRC = `
+      precision highp float;
+
+      uniform sampler2D u_masterTex;
+      uniform vec2 u_masterRes;
+      uniform vec2 u_resolution;
+      uniform vec2 u_tileOffset;
+
+      uniform int u_projection;
+      uniform int u_ssaa;
+
+      // UWP & Geological Parameters
+      uniform int u_sizeCode;
+      uniform int u_atmoCode;
+      uniform float u_hydroNorm;
+      uniform float u_seaLevel;
+      uniform float u_popNorm;
+      uniform float u_tlNorm;
+
+      uniform float u_biomeRealism; // -1.0 .. +1.0
+      uniform float u_roughness;    // 0.0 .. 2.0 (coastline-invariant relief)
+      uniform float u_iceCap;
+      uniform float u_cloudDensity;
+      uniform float u_cloudSwirl;
+      uniform float u_atmoGlow;
+      uniform float u_spinRad;
+      uniform float u_tiltRad;
+
+      uniform int u_cityLights;
+      uniform int u_starfield;
+
+      // Cylindrical & Icosahedral Projection Options
+      uniform int u_cylType;
+      uniform int u_mapHillshade;
+      uniform int u_mapClouds;
+      uniform int u_mapGrid;
+
+      uniform int u_icosaTheme;     // 0=Dark, 1=Parchment, 2=Transparent BG + Black Lines
+      uniform int u_icosaStyle;     // 0=Continuous, 1=Discrete Hex Cells
+      uniform float u_icosaHexDiv;
+      uniform int u_icosaHexLines;
+      uniform int u_icosaHillshade;
+
+      // Lighting
+      uniform vec3 u_sunDir;
+      uniform vec3 u_starColor;
+      uniform float u_sunIntensity;
+      uniform float u_ambient;
+      uniform float u_termSoft;
+
+      // Seed & Biome Palette (Linear RGB)
+      uniform vec3 u_seedA;
+      uniform vec3 u_seedB;
+      uniform vec3 u_atmoColor;
+      uniform vec3 u_oceanDeep;
+      uniform vec3 u_oceanShallow;
+      uniform vec3 u_landLush;
+      uniform vec3 u_landTemperate;
+      uniform vec3 u_landArid;
+      uniform vec3 u_landTundra;
+      uniform vec3 u_landHigh;
+      uniform vec3 u_cloudTint;
+      uniform vec3 u_iceColor;
+
+      ${GLSL_NOISE_LIB}
+
+      const float PI = 3.141592653589793;
+
+      // Unpack 16-bit elevation + ridge + moisture with manual bilinear filtering across longitude wrap
+      vec3 sampleMasterBilinear(vec3 sp) {
+        vec3 n = normalize(sp);
+        float lon = atan(n.x, n.z);
+        float lat = asin(clamp(n.y, -1.0, 1.0));
+        float u = lon / (2.0 * PI) + 0.5;
+        float v = lat / PI + 0.5;
+
+        vec2 texPos = vec2(u, v) * u_masterRes - 0.5;
+        vec2 f = fract(texPos);
+        vec2 basePx = floor(texPos);
+
+        float x0 = mod(basePx.x, u_masterRes.x);
+        float x1 = mod(basePx.x + 1.0, u_masterRes.x);
+        float y0 = clamp(basePx.y, 0.0, u_masterRes.y - 1.0);
+        float y1 = clamp(basePx.y + 1.0, 0.0, u_masterRes.y - 1.0);
+
+        vec4 s00 = texture2D(u_masterTex, (vec2(x0, y0) + 0.5) / u_masterRes);
+        vec4 s10 = texture2D(u_masterTex, (vec2(x1, y0) + 0.5) / u_masterRes);
+        vec4 s01 = texture2D(u_masterTex, (vec2(x0, y1) + 0.5) / u_masterRes);
+        vec4 s11 = texture2D(u_masterTex, (vec2(x1, y1) + 0.5) / u_masterRes);
+
+        float h00 = (s00.r * 255.0 * 256.0 + s00.g * 255.0) / 65535.0;
+        float h10 = (s10.r * 255.0 * 256.0 + s10.g * 255.0) / 65535.0;
+        float h01 = (s01.r * 255.0 * 256.0 + s01.g * 255.0) / 65535.0;
+        float h11 = (s11.r * 255.0 * 256.0 + s11.g * 255.0) / 65535.0;
+
+        float h = mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
+        vec2 rm0 = mix(s00.ba, s10.ba, f.x);
+        vec2 rm1 = mix(s01.ba, s11.ba, f.x);
+        vec2 rm = mix(rm0, rm1, f.y);
+        return vec3(h, rm.x, rm.y); // x = hBase, y = ridge, z = moisture
+      }
+
+      // Anchors terrain relief strictly at u_seaLevel so coastlines NEVER shift!
+      float applyAnchoredRelief01(float hBase, float ridge) {
+        float sea = u_seaLevel;
+        if (u_hydroNorm > 0.005 && hBase <= sea) {
+          float seaSpan = max(0.001, sea);
+          float depthT = clamp((sea - hBase) / seaSpan, 0.0, 1.0);
+          float shapedDepth = mix(depthT * 0.35, pow(depthT, 0.82) * (0.85 + 0.25 * u_roughness), clamp(u_roughness, 0.0, 1.5));
+          return clamp(sea - shapedDepth * seaSpan, 0.0, sea);
+        } else {
+          float landSpan = max(0.001, 1.0 - sea);
+          float landT = max(0.0, (hBase - sea) / landSpan);
+          // At u_roughness == 0 -> gentle low plains; at 2.0 -> dramatic alpine peaks + tectonic ridges
+          float crag = pow(landT, mix(1.25, 0.72, clamp(u_roughness * 0.5, 0.0, 1.0)));
+          float ridgeBoost = ridge * ridge * landT * 0.52 * u_roughness;
+          float amp = 0.14 + 0.92 * u_roughness;
+          float shapedLand = (crag * amp + ridgeBoost) * landSpan;
+          return clamp(sea + max(0.00015, shapedLand), sea, 1.35);
+        }
+      }
+
+      // Rotate world-space sphere normal into planet-local coordinates (axial tilt + spin)
+      vec3 toPlanetSpace(vec3 worldPos) {
+        // Undo tilt around Z axis
+        float ct = cos(-u_tiltRad);
+        float st = sin(-u_tiltRad);
+        vec3 p = vec3(worldPos.x * ct - worldPos.y * st, worldPos.x * st + worldPos.y * ct, worldPos.z);
+        // Spin around Y axis
+        float cs = cos(u_spinRad);
+        float ss = sin(u_spinRad);
+        return vec3(p.x * cs + p.z * ss, p.y, -p.x * ss + p.z * cs);
+      }
+
+      // Procedural 3D domain-warped clouds evaluated seamlessly on the sphere
+      float sampleClouds(vec3 sp) {
+        if (u_cloudDensity <= 0.005 || u_atmoCode == 0) return 0.0;
+        vec3 cp = sp * 2.6 + u_seedB * 0.45;
+        // Zonal jet-stream shear
+        float bandShear = sin(sp.y * 7.5) * 0.35 * u_cloudSwirl;
+        cp.x += bandShear;
+        cp.z -= bandShear * 0.6;
+        vec3 swirl = vec3(
+          fbm(cp * 1.3 + vec3(2.1, 4.3, 1.7), 4),
+          fbm(cp * 1.3 + vec3(5.4, 1.2, 6.8), 4),
+          fbm(cp * 1.3 + vec3(3.7, 7.5, 2.9), 4)
+        ) * (0.45 * u_cloudSwirl);
+        float n = fbm(cp + swirl, 6) * 0.5 + 0.5;
+        float thresh = mix(0.76, 0.20, u_cloudDensity);
+        return smoothstep(thresh, thresh + 0.28, n);
+      }
+
+      /**
+       * Unified Surface Biome Albedo + Local Tangent-Space Normal + Cavity AO
+       * Used across Space Sphere, Equal-Area, and Traveller Icosahedral views so
+       * Terrain Relief looks consistent across all three projections.
+       */
+      void evaluateSurfaceAndTangentNormal(
+        vec3 sp,
+        out vec3 albedo,
+        out vec3 tangentNormal,
+        out float cavityAO,
+        out bool isOcean,
+        out float iceMaskOut,
+        out float hShapedOut
+      ) {
+        vec3 cSample = sampleMasterBilinear(sp);
+        float hBase = cSample.x;
+        float ridge = cSample.y;
+        float moistNoise = cSample.z;
+
+        float h01 = applyAnchoredRelief01(hBase, ridge);
+        hShapedOut = h01;
+        isOcean = (u_hydroNorm > 0.005) && (hBase <= u_seaLevel);
+
+        // Local spherical East-North-Up tangent basis for consistent finite-difference slope
+        vec3 upVec = normalize(sp);
+        vec3 refAxis = abs(upVec.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 east = normalize(cross(refAxis, upVec));
+        vec3 north = cross(upVec, east);
+
+        float eps = 0.0016;
+        vec3 sE = sampleMasterBilinear(normalize(upVec + east * eps));
+        vec3 sW = sampleMasterBilinear(normalize(upVec - east * eps));
+        vec3 sN = sampleMasterBilinear(normalize(upVec + north * eps));
+        vec3 sS = sampleMasterBilinear(normalize(upVec - north * eps));
+
+        float hE = applyAnchoredRelief01(sE.x, sE.y);
+        float hW = applyAnchoredRelief01(sW.x, sW.y);
+        float hN = applyAnchoredRelief01(sN.x, sN.y);
+        float hS = applyAnchoredRelief01(sS.x, sS.y);
+
+        float dHdE = (hE - hW) / (2.0 * eps);
+        float dHdN = (hN - hS) / (2.0 * eps);
+
+        float bumpScale = isOcean ? 0.0 : (0.040 * (0.15 + 1.15 * u_roughness));
+        tangentNormal = normalize(vec3(-dHdE * bumpScale, -dHdN * bumpScale, 1.0));
+
+        // Laplacian concavity / slope ambient occlusion so valleys read consistently in all views
+        float laplacian = (hE + hW + hN + hS) * 0.25 - h01;
+        float slopeMag = length(vec2(dHdE, dHdN)) * 0.025;
+        cavityAO = isOcean
+          ? 1.0
+          : clamp(1.0 - max(0.0, laplacian * 16.0) * (0.35 + 0.45 * u_roughness) - slopeMag * 0.14 * u_roughness, 0.58, 1.06);
+
+        // Climatology driven by Biome Realism slider [-1 .. +1]
+        float absLat = abs(upVec.y);
+        float tempNoise = snoise(upVec * 3.8 + u_seedA * 0.6) * 0.11;
+        float landSpan = max(0.05, 1.0 - u_seaLevel);
+        float landH = isOcean ? 0.0 : max(0.0, (h01 - u_seaLevel) / landSpan);
+
+        // Realistic (+1): warm equator, cold poles, elevation lapse rate
+        float realTemp = 1.02 - pow(absLat, 1.32) * 1.18 - landH * 0.34 + tempNoise * 0.65;
+        // Mixed (0): noise + elevation driven
+        float mixedTemp = 0.52 + snoise(upVec * 2.3 + u_seedB * 0.8) * 0.42 - landH * 0.20;
+        // Anti-Realistic (-1): frozen equatorial ice belt, scorching hot polar deserts
+        float antiTemp = -0.06 + pow(absLat, 1.10) * 1.22 - landH * 0.16 + tempNoise * 0.65;
+
+        float temp = (u_biomeRealism >= 0.0)
+          ? mix(mixedTemp, realTemp, u_biomeRealism)
+          : mix(mixedTemp, antiTemp, -u_biomeRealism);
+
+        // Hadley-cell aridity in high realism (equatorial/subtropical desert belts)
+        float subtropBelt = exp(-pow((absLat - 0.30) / 0.17, 2.0)) * 0.46 +
+                            exp(-pow(absLat / 0.14, 2.0)) * 0.22;
+        float polarArid = exp(-pow((1.0 - absLat) / 0.22, 2.0)) * 0.58;
+
+        float moisture = moistNoise;
+        if (u_biomeRealism >= 0.0) {
+          moisture = clamp(moistNoise - subtropBelt * u_biomeRealism + (1.0 - absLat) * 0.08, 0.0, 1.0);
+        } else {
+          moisture = clamp(moistNoise - polarArid * (-u_biomeRealism), 0.0, 1.0);
+        }
+        if (u_hydroNorm < 0.25) {
+          moisture *= (0.35 + 2.6 * u_hydroNorm);
+        }
+
+        if (isOcean) {
+          float seaSpan = max(0.02, u_seaLevel);
+          float shelf = clamp(1.0 - (u_seaLevel - h01) / (seaSpan * 0.32), 0.0, 1.0);
+          albedo = mix(u_oceanDeep, u_oceanShallow, pow(shelf, 1.5));
+        } else {
+          // Biome blend: Lush -> Temperate Steppe -> Arid Ochre -> Cold Tundra
+          vec3 warmFlora = mix(u_landArid, mix(u_landTemperate, u_landLush, smoothstep(0.45, 0.78, moisture)), smoothstep(0.22, 0.56, moisture));
+          float coldBlend = smoothstep(0.34, 0.13, temp);
+          albedo = mix(warmFlora, u_landTundra, coldBlend);
+
+          // Highland rock exposure on steep slopes and high alpine elevation
+          float rockSlope = smoothstep(0.32, 0.82, landH + slopeMag * 0.55);
+          albedo = mix(albedo, u_landHigh, rockSlope * clamp(0.35 + 0.55 * u_roughness, 0.2, 0.95));
+
+          // High-altitude snowline on tall mountain peaks
+          if (u_atmoCode >= 2 && u_atmoCode <= 9 && u_iceCap > 0.02) {
+            float peakSnow = smoothstep(0.74, 1.04, landH) * smoothstep(0.46, -0.04, temp);
+            albedo = mix(albedo, u_iceColor * 0.99, peakSnow * 0.85);
+          }
+
+          // Subtle hypsometric brightness lift on high ridges
+          albedo *= mix(1.0, 0.91 + 0.20 * clamp(landH, 0.0, 1.15), clamp(u_roughness * 0.65, 0.0, 1.0));
+        }
+
+        // Polar (or Anti-Realistic Equatorial) Ice Caps
+        iceMaskOut = 0.0;
+        bool allowIce = (u_iceCap > 0.005) && (u_atmoCode != 11 && u_atmoCode != 12);
+        if (allowIce) {
+          float freezeOffset = (u_iceCap - 0.32) * 0.55;
+          float freezeThresh = (isOcean ? 0.04 : 0.11) + freezeOffset;
+          float iceMask = smoothstep(freezeThresh + 0.09, freezeThresh - 0.07, temp);
+          if (u_hydroNorm <= 0.02 && u_atmoCode == 0) {
+            iceMask *= 0.25;
+          }
+          vec3 seaIceTint = clamp(u_iceColor * vec3(0.90, 0.95, 0.99), 0.0, 1.0);
+          albedo = mix(albedo, isOcean ? seaIceTint : u_iceColor, iceMask);
+          iceMaskOut = iceMask;
+        }
+      }
+
+      // Snap barycentric triangle coordinates (b0, b1, b2) to nearest triangular hex cell center
+      void snapBarycentricHex(vec3 bary, float N, out vec3 snappedBary, out float hexEdgeDist) {
+        vec2 g = vec2(bary.y * N, bary.z * N);
+
+        // Cube-grid rounding on triangular lattice (x + y + z = N)
+        vec3 cube = vec3(bary.x * N, bary.y * N, bary.z * N);
+        vec3 rc = floor(cube + 0.5);
+        vec3 diff = abs(rc - cube);
+
+        if (diff.x > diff.y && diff.x > diff.z) {
+          rc.x = N - rc.y - rc.z;
+        } else if (diff.y > diff.z) {
+          rc.y = N - rc.x - rc.z;
+        } else {
+          rc.z = N - rc.x - rc.y;
+        }
+
+        snappedBary = clamp(rc / N, 0.0, 1.0);
+
+        // Distance to nearest Dual Hex Voronoi cell wall in metric space
+        vec3 dc = cube - rc;
+        // Convert barycentric delta into equilateral Cartesian plane
+        vec2 p2 = vec2(dc.y + 0.5 * dc.z, dc.z * 0.86602540378);
+        // Distance to the 6 walls of a regular hexagon of circumradius 1/sqrt(3)
+        float d1 = abs(p2.x);
+        float d2 = abs(0.5 * p2.x + 0.86602540378 * p2.y);
+        float d3 = abs(0.5 * p2.x - 0.86602540378 * p2.y);
+        float maxProj = max(d1, max(d2, d3));
+        hexEdgeDist = abs(0.5 - maxProj); // 0 at hex border, 0.5 at hex center
+      }
+
+      /**
+       * Maps 2D canvas UV onto the classic Traveller 20-triangle unfolded icosahedron net:
+       * 5.5 columns wide x 3 equilateral triangle heights tall:
+       *   Row 2 (top):    5 North Polar upward triangles
+       *   Row 1 (middle): 10 Equatorial alternating down/up triangles
+       *   Row 0 (bottom): 5 South Polar downward triangles
+       */
+      bool mapTravellerIcosahedron(
+        vec2 uv,
+        out vec3 sphereDir,
+        out float triEdgeDist,
+        out float hexEdgeDist
+      ) {
+        // Leave top margin if header is shown, fit 5.5 cols x (3 * sqrt(3)/2) rows cleanly
+        float netAspect = 5.5 / (3.0 * 0.86602540378); // ~2.11695
+        float canvasAspect = u_resolution.x / max(1.0, u_resolution.y);
+
+        vec2 boxMin = vec2(0.03, 0.04);
+        vec2 boxMax = vec2(0.97, 0.90);
+        vec2 boxSize = boxMax - boxMin;
+        float boxAspect = (boxSize.x * canvasAspect) / boxSize.y;
+
+        vec2 normUV;
+        if (boxAspect > netAspect) {
+          float w = boxSize.x * (netAspect / boxAspect);
+          float x0 = 0.5 - 0.5 * w;
+          normUV = vec2((uv.x - x0) / w, (uv.y - boxMin.y) / boxSize.y);
+        } else {
+          float h = boxSize.y * (boxAspect / netAspect);
+          float y0 = (boxMin.y + boxMax.y) * 0.5 - 0.5 * h;
+          normUV = vec2((uv.x - boxMin.x) / boxSize.x, (uv.y - y0) / h);
+        }
+
+        if (normUV.x < -0.005 || normUV.x > 1.005 || normUV.y < -0.005 || normUV.y > 1.005) {
+          return false;
+        }
+
+        float gx = normUV.x * 5.5;
+        float rowF = normUV.y * 3.0;
+        int row = int(floor(rowF));
+        if (row < 0 || row > 2) return false;
+
+        float vLocal = rowF - float(row); // [0..1] bottom to top inside row
+        int strip = -1;
+        bool isUp = true;
+        vec3 bary = vec3(0.0);
+
+        if (row == 2) {
+          // North Polar Row: 5 upward triangles shifted by +0.5
+          float sx = gx - 0.5;
+          int k = int(floor(sx));
+          if (k < 0 || k > 4) return false;
+          float fx = sx - float(k);
+          // Upward triangle vertices:BL(0,0), BR(1,0), TOP(0.5, 1)
+          float bTop = vLocal;
+          float bRight = fx - 0.5 * vLocal;
+          float bLeft = 1.0 - bTop - bRight;
+          if (bTop < 0.0 || bRight < 0.0 || bLeft < 0.0) return false;
+          strip = k;
+          isUp = true;
+          bary = vec3(bTop, bLeft, bRight);
+        } else if (row == 1) {
+          // Equatorial Row: 5 pairs of (Down triangle + Up triangle)
+          // Each strip k spans x in [k .. k + 1.5]
+          // Test downward triangle (vertices TL(k+0.5, 1), TR(k+1.5, 1), BOT(k+0.5? Wait: standard equilateral net!)):
+          // Let's verify exact shared edges!
+          // Row 2 (North) triangle k has base from x = k + 0.5 to k + 1.5 at row boundary y=2!
+          // So in Row 1:
+          //   Downward triangle k shares top edge [k+0.5 .. k+1.5] at vLocal=1, and has bottom apex at (k + 1.0, vLocal=0)?
+          //   Wait: if North base is [k+0.5 .. k+1.5] and Downward apex is (k+1.0, 0), then upward triangle k has base [k .. k+1.0] at vLocal=0 and top apex (k+0.5, 1)!
+          //   Let's check! Upward k: BL(k, 0), BR(k+1, 0), TOP(k+0.5, 1).
+          //   Right edge of Upward k goes from BR(k+1, 0) to TOP(k+0.5, 1)? No, (k+0.5, 1) is LEFT of (k+1, 0): dx = -0.5, dy = 1 -> length sqrt(0.25 + 0.75) = 1!
+          //   Left edge of Downward k goes from BOT(k+1, 0) to TL(k+0.5, 1): EXACT SAME EDGE!
+          //   Right edge of Downward k goes from BOT(k+1, 0) to TR(k+1.5, 1): shared with Left edge of Upward (k+1) [BL(k+1,0) to TOP(k+1.5,1)]!
+          //   And at bottom of Row 1 (vLocal=0), Upward k has base [k .. k+1], which matches Row 0 South Polar downward triangle k with top edge [k .. k+1] and bottom apex (k+0.5, 0)!
+          //   All 20 equilateral triangles tile with 100% mathematical perfection across [0 .. 5.5]!
+          bool matched = false;
+          for (int k = 0; k < 5; k++) {
+            float fk = float(k);
+            // Upward equatorial triangle k: BL(fk, 0), BR(fk+1, 0), TOP(fk+0.5, 1)
+            float uTop = vLocal;
+            float uRight = (gx - fk) - 0.5 * vLocal;
+            float uLeft = 1.0 - uTop - uRight;
+            if (uTop >= -1e-5 && uRight >= -1e-5 && uLeft >= -1e-5) {
+              strip = k;
+              isUp = true;
+              bary = clamp(vec3(uTop, uLeft, uRight), 0.0, 1.0);
+              matched = true;
+              break;
+            }
+            // Downward equatorial triangle k: BOT(fk+1, 0), TL(fk+0.5, 1), TR(fk+1.5, 1)
+            float dBot = 1.0 - vLocal;
+            float dRight = (gx - (fk + 0.5)) - 0.5 * dBot;
+            float dLeft = 1.0 - dBot - dRight;
+            if (dBot >= -1e-5 && dRight >= -1e-5 && dLeft >= -1e-5) {
+              strip = k;
+              isUp = false;
+              bary = clamp(vec3(dBot, dLeft, dRight), 0.0, 1.0);
+              matched = true;
+              break;
+            }
+          }
+          if (!matched) return false;
+        } else {
+          // Row 0 (South Polar Row): 5 downward triangles with top edge [k .. k+1] and bottom apex (k+0.5, 0)
+          int k = int(floor(gx));
+          if (k < 0 || k > 4) return false;
+          float fx = gx - float(k);
+          float bBot = 1.0 - vLocal;
+          float bRight = fx - 0.5 * bBot;
+          float bLeft = 1.0 - bBot - bRight;
+          if (bBot < 0.0 || bRight < 0.0 || bLeft < 0.0) return false;
+          strip = k;
+          isUp = false;
+          bary = vec3(bBot, bLeft, bRight);
+        }
+
+        triEdgeDist = min(bary.x, min(bary.y, bary.z));
+
+        float hexN = max(2.0, u_icosaHexDiv);
+        vec3 snappedBary;
+        snapBarycentricHex(bary, hexN, snappedBary, hexEdgeDist);
+        vec3 evalBary = (u_icosaStyle == 1) ? snappedBary : bary;
+
+        // 3D Regular Spherical Icosahedron vertices:
+        // North Pole = (0, 1, 0), South Pole = (0, -1, 0)
+        // North Ring at atan(0.5) (~26.565 deg), South Ring at -atan(0.5), offset by 36 deg (PI/5)
+        float latR = atan(0.5);
+        float cosR = cos(latR);
+        float sinR = sin(latR);
+        float stepLon = 2.0 * PI / 5.0; // 72 deg
+
+        float fk = float(strip);
+        // Align longitudes so North base [k+0.5 .. k+1.5], Equatorial Down/Up, and South base [k .. k+1] stitch seamlessly!
+        float lonN0 = -PI + (fk + 0.5) * stepLon;
+        float lonN1 = -PI + (fk + 1.5) * stepLon;
+        float lonS0 = -PI + fk * stepLon;
+        float lonS1 = -PI + (fk + 1.0) * stepLon;
+
+        vec3 vNP = vec3(0.0, 1.0, 0.0);
+        vec3 vSP = vec3(0.0, -1.0, 0.0);
+        vec3 vN0 = vec3(cosR * sin(lonN0), sinR, cosR * cos(lonN0));
+        vec3 vN1 = vec3(cosR * sin(lonN1), sinR, cosR * cos(lonN1));
+        vec3 vS0 = vec3(cosR * sin(lonS0), -sinR, cosR * cos(lonS0));
+        vec3 vS1 = vec3(cosR * sin(lonS1), -sinR, cosR * cos(lonS1));
+
+        vec3 vA;
+        vec3 vB;
+        vec3 vC;
+
+        if (row == 2) {
+          // bary = (Top=NP, BL=N0, BR=N1)
+          vA = vNP; vB = vN0; vC = vN1;
+        } else if (row == 1) {
+          if (isUp) {
+            // Upward eq triangle k: TOP=N0, BL=S0, BR=S1
+            vA = vN0; vB = vS0; vC = vS1;
+          } else {
+            // Downward eq triangle k: BOT=S1, TL=N0, TR=N1
+            vA = vS1; vB = vN0; vC = vN1;
+          }
+        } else {
+          // Row 0 South Polar downward triangle k: BOT=SP, TL=S0, TR=S1
+          vA = vSP; vB = vS0; vC = vS1;
+        }
+
+        sphereDir = normalize(evalBary.x * vA + evalBary.y * vB + evalBary.z * vC);
+        return true;
+      }
+
+      // Evaluate a single supersampled sub-pixel returning linear premultiplied RGBA
+      vec4 renderSubSample(vec2 fragPx) {
+        vec2 uv = fragPx / u_resolution;
+
+        // ---------------------------------------------------------------------
+        // MODE 3: RAW 8K×4K MASTER 16-BIT HEIGHTMAP PREVIEW / EXPORT
+        // ---------------------------------------------------------------------
+        if (u_projection == 3) {
+          float lon = (uv.x - 0.5) * 2.0 * PI + u_spinRad;
+          float lat = (uv.y - 0.5) * PI;
+          vec3 sp = vec3(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon));
+          vec3 m = sampleMasterBilinear(sp);
+          float h01 = clamp(applyAnchoredRelief01(m.x, m.y), 0.0, 1.0);
+          // Encode in linear so after gamma 1/2.2 at end of main() it outputs linear greyscale!
+          vec3 linGray = vec3(pow(h01, 2.2));
+          return vec4(linGray, 1.0);
+        }
+
+        // ---------------------------------------------------------------------
+        // MODE 1: EQUAL-AREA CYLINDRICAL / PLATE CARREE MAP
+        // ---------------------------------------------------------------------
+        if (u_projection == 1) {
+          float lon = (uv.x - 0.5) * 2.0 * PI;
+          float lat;
+          if (u_cylType == 2) {
+            // Equirectangular Plate Carree
+            lat = (uv.y - 0.5) * PI;
+          } else {
+            // True Spherical Equal-Area Cylindrical: sin(lat) = 2*v - 1
+            float sinLat = clamp(uv.y * 2.0 - 1.0, -1.0, 1.0);
+            lat = asin(sinLat);
+          }
+
+          vec3 worldDir = vec3(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon));
+          vec3 sp = vec3(
+            cos(lat) * sin(lon + u_spinRad),
+            sin(lat),
+            cos(lat) * cos(lon + u_spinRad)
+          );
+
+          vec3 albedo, tNorm;
+          float cavityAO, iceMask, hShaped;
+          bool isOcean;
+          evaluateSurfaceAndTangentNormal(sp, albedo, tNorm, cavityAO, isOcean, iceMask, hShaped);
+
+          vec3 col = albedo * cavityAO;
+
+          if (u_mapHillshade == 1) {
+            vec3 mapLight = normalize(vec3(-0.55, 0.58, 0.60));
+            float hill = clamp(dot(tNorm, mapLight), 0.0, 1.0);
+            float shade = isOcean ? 1.0 : mix(1.0, 0.52 + 0.82 * hill, clamp(0.45 + 0.55 * u_roughness, 0.25, 1.0));
+            col *= shade;
+          }
+
+          if (u_mapClouds == 1) {
+            float cl = sampleClouds(sp);
+            col = mix(col, u_cloudTint, cl * 0.85);
+          }
+
+          if (u_mapGrid == 1) {
+            float lonDeg = (uv.x - 0.5) * 360.0;
+            float latDeg = lat * (180.0 / PI);
+            float gLon = abs( fract(lonDeg / 30.0 + 0.5) - 0.5 ) * 30.0;
+            float gLat = abs( fract(latDeg / 30.0 + 0.5) - 0.5 ) * 30.0;
+            float dDeg = min(gLon, gLat);
+            float pxScale = 360.0 / max(512.0, u_resolution.x);
+            float lineMask = 1.0 - smoothstep(pxScale * 0.4, pxScale * 1.3, dDeg);
+            col = mix(col, vec3(0.85, 0.92, 1.0), lineMask * 0.28);
+          }
+
+          return vec4(max(col, vec3(0.0)), 1.0);
+        }
+
+        // ---------------------------------------------------------------------
+        // MODE 2: TRAVELLER-STYLE 20-TRIANGLE ICOSAHEDRAL WORLD HEX MAP
+        // ---------------------------------------------------------------------
+        if (u_projection == 2) {
+          vec3 icosaDir;
+          float triEdgeDist;
+          float hexEdgeDist;
+          bool inside = mapTravellerIcosahedron(uv, icosaDir, triEdgeDist, hexEdgeDist);
+
+          if (!inside) {
+            if (u_icosaTheme == 2) {
+              // Transparent BG + Black Lines mode -> pure alpha 0 outside net
+              return vec4(0.0, 0.0, 0.0, 0.0);
+            } else if (u_icosaTheme == 1) {
+              // Classic warm parchment survey sheet
+              float grain = snoise(vec3(uv * 85.0, 1.3)) * 0.018;
+              return vec4(vec3(0.82 + grain, 0.76 + grain, 0.63 + grain), 1.0);
+            } else {
+              // Dark Space survey sheet
+              return vec4(vec3(0.014, 0.019, 0.032), 1.0);
+            }
+          }
+
+          // Apply planetary spin longitude offset
+          float cs = cos(u_spinRad);
+          float ss = sin(u_spinRad);
+          vec3 sp = vec3(icosaDir.x * cs + icosaDir.z * ss, icosaDir.y, -icosaDir.x * ss + icosaDir.z * cs);
+
+          vec3 albedo, tNorm;
+          float cavityAO, iceMask, hShaped;
+          bool isOcean;
+          evaluateSurfaceAndTangentNormal(sp, albedo, tNorm, cavityAO, isOcean, iceMask, hShaped);
+
+          vec3 col = albedo * cavityAO;
+
+          if (u_icosaHillshade == 1 && u_icosaStyle == 0) {
+            vec3 mapLight = normalize(vec3(-0.55, 0.58, 0.60));
+            float hill = clamp(dot(tNorm, mapLight), 0.0, 1.0);
+            float shade = isOcean ? 1.0 : mix(1.0, 0.52 + 0.82 * hill, clamp(0.45 + 0.55 * u_roughness, 0.25, 1.0));
+            col *= shade;
+          }
+
+          // Anti-aliased Hex Grid Lines
+          float minDim = min(u_resolution.x, u_resolution.y);
+          if (u_icosaHexLines == 1) {
+            float hexPx = (minDim / 3.4) / max(2.0, u_icosaHexDiv);
+            float hexThickness = 1.05 / max(6.0, hexPx);
+            float hexMask = 1.0 - smoothstep(hexThickness * 0.45, hexThickness * 1.45, hexEdgeDist);
+            if (u_icosaTheme == 2) {
+              col = mix(col, vec3(0.0), hexMask * 0.82);
+            } else if (u_icosaTheme == 1) {
+              col = mix(col, vec3(0.07, 0.05, 0.03), hexMask * 0.48);
+            } else {
+              col = mix(col, vec3(0.02, 0.03, 0.05), hexMask * 0.45);
+            }
+          }
+
+          // Crisp 20-Triangle Icosahedron Net Fold Borders
+          float triPx = minDim / 3.6;
+          float borderW = 1.65 / max(80.0, triPx);
+          float borderMask = 1.0 - smoothstep(borderW * 0.55, borderW * 1.35, triEdgeDist);
+          vec3 borderCol = (u_icosaTheme == 2)
+            ? vec3(0.0)
+            : (u_icosaTheme == 1 ? vec3(0.06, 0.04, 0.02) : vec3(0.72, 0.82, 0.96));
+          col = mix(col, borderCol, borderMask * (u_icosaTheme == 2 ? 1.0 : 0.88));
+
+          return vec4(max(col, vec3(0.0)), 1.0);
+        }
+
+        // ---------------------------------------------------------------------
+        // MODE 0: SPACE SPHERE VIEW (ON PITCH-BLACK SPACE)
+        // ---------------------------------------------------------------------
+        float minSide = min(u_resolution.x, u_resolution.y);
+        vec2 ndc = (fragPx - 0.5 * u_resolution) / (0.5 * minSide);
+        float planetRadius = 0.82;
+        float r = length(ndc);
+
+        vec3 spaceBg = vec3(0.0);
+        if (u_starfield == 1) {
+          vec3 starCell = vec3(floor(fragPx * 0.35), 1.0);
+          vec3 h3 = hash33(starCell + u_seedA * 17.0);
+          if (h3.x > 0.9972) {
+            float twinkle = pow(h3.y, 4.0) * 0.65;
+            spaceBg = vec3(twinkle) * mix(vec3(0.8, 0.88, 1.0), vec3(1.0, 0.92, 0.8), h3.z);
+          }
+        }
+
+        vec3 sunDir = normalize(u_sunDir);
+
+        // Outer Atmospheric Halo beyond planetary limb
+        float haloRadius = planetRadius * (1.0 + 0.11 * clamp(u_atmoGlow, 0.0, 1.5));
+        if (r > planetRadius) {
+          if (u_atmoCode > 0 && u_atmoGlow > 0.01 && r < haloRadius) {
+            float t = (r - planetRadius) / max(0.0001, haloRadius - planetRadius);
+            float falloff = exp(-t * 4.4) * (1.0 - t);
+            vec3 limbDir = normalize(vec3(ndc / r, 0.12));
+            float sunLimb = smoothstep(-0.32, 0.68, dot(limbDir, sunDir));
+            vec3 halo = u_atmoColor * falloff * (0.12 + 0.95 * sunLimb) * u_atmoGlow * u_sunIntensity;
+            return vec4(spaceBg + halo, 1.0);
+          }
+          return vec4(spaceBg, 1.0);
+        }
+
+        // Ray-sphere intersection on unit sphere
+        vec2 pDisk = ndc / planetRadius;
+        float z = sqrt(max(0.0, 1.0 - dot(pDisk, pDisk)));
+        vec3 N = normalize(vec3(pDisk.x, pDisk.y, z));
+        vec3 V = vec3(0.0, 0.0, 1.0);
+
+        // Asteroid irregular silhouette / displacement for Size 0
+        vec3 sp = toPlanetSpace(N);
+        if (u_sizeCode == 0) {
+          float lump = fbm(sp * 2.4 + u_seedA, 4) * 0.18;
+          if (dot(pDisk, pDisk) > (0.86 + lump) * (0.86 + lump)) {
+            return vec4(spaceBg, 1.0);
+          }
+        }
+
+        vec3 albedo, tNorm;
+        float cavityAO, iceMask, hShaped;
+        bool isOcean;
+        evaluateSurfaceAndTangentNormal(sp, albedo, tNorm, cavityAO, isOcean, iceMask, hShaped);
+
+        // Transform local East-North-Up tangent normal into view-space 3D normal
+        // Build matching world East/North basis on the rotated sphere
+        vec3 upWorld = N;
+        // Undo spin & tilt on local East/North axes by computing world basis aligned with sp
+        float epsW = 0.002;
+        vec3 spX = toPlanetSpace(normalize(N + vec3(epsW, 0.0, 0.0)));
+        vec3 spY = toPlanetSpace(normalize(N + vec3(0.0, epsW, 0.0)));
+        vec3 upSp = normalize(sp);
+        vec3 refAxis = abs(upSp.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 eastSp = normalize(cross(refAxis, upSp));
+        vec3 northSp = cross(upSp, eastSp);
+        // Project tangent perturbation onto world tangent plane cleanly (no singularity at |N.x| == 1)
+        vec3 refT = abs(N.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+        vec3 T1 = normalize(refT - N * dot(refT, N));
+        vec3 T2 = cross(N, T1);
+        vec3 dSp1 = normalize(toPlanetSpace(normalize(N + T1 * epsW)) - upSp);
+        vec3 dSp2 = normalize(toPlanetSpace(normalize(N + T2 * epsW)) - upSp);
+
+        float slopeT1 = tNorm.x * dot(dSp1, eastSp) + tNorm.y * dot(dSp1, northSp);
+        float slopeT2 = tNorm.x * dot(dSp2, eastSp) + tNorm.y * dot(dSp2, northSp);
+        vec3 bumpedN = normalize(N * tNorm.z + T1 * slopeT1 + T2 * slopeT2);
+
+        // Terminator & Diffuse Star Lighting
+        float ndotlMacro = dot(N, sunDir);
+        float ndotlBump = dot(bumpedN, sunDir);
+        float dayMask = smoothstep(-u_termSoft, u_termSoft * 1.35, ndotlMacro);
+        float diff = max(0.0, ndotlBump) * 0.78 + dayMask * 0.22;
+
+        // Cloud layer + cast cloud shadow onto surface below
+        float cloudAlpha = sampleClouds(sp);
+        float cloudShadow = 0.0;
+        if (u_cloudDensity > 0.01 && u_atmoCode > 0) {
+          vec3 shadowProbe = toPlanetSpace(normalize(N + sunDir * 0.024));
+          cloudShadow = sampleClouds(shadowProbe) * 0.52;
+        }
+
+        vec3 litSurface = albedo * cavityAO * (u_ambient + diff * (1.0 - cloudShadow) * u_sunIntensity * u_starColor);
+
+        // Ocean & Ice Specular Star Glint
+        if (isOcean || iceMask > 0.35) {
+          vec3 H = normalize(sunDir + V);
+          float specPow = isOcean ? mix(46.0, 18.0, iceMask) : 16.0;
+          float specStrength = isOcean ? mix(0.42, 0.14, iceMask) : 0.12;
+          float spec = pow(max(0.0, dot(N, H)), specPow) * specStrength * dayMask * (1.0 - cloudAlpha * 0.88);
+          litSurface += u_starColor * spec * u_sunIntensity;
+        }
+
+        // Composite illuminated 3D Cloud Deck
+        if (cloudAlpha > 0.002) {
+          float cloudLit = u_ambient * 0.85 + smoothstep(-u_termSoft * 1.2, u_termSoft * 1.6, ndotlMacro + 0.04) * u_sunIntensity;
+          // Warm sunset scattering along terminator
+          float twilight = exp(-pow(ndotlMacro / max(0.04, u_termSoft * 0.9), 2.0)) * 0.24;
+          vec3 cloudCol = u_cloudTint * (cloudLit * u_starColor + vec3(1.0, 0.55, 0.28) * twilight);
+          litSurface = mix(litSurface, cloudCol, clamp(cloudAlpha * 0.92, 0.0, 0.96));
+        }
+
+        // Night-side Urban City Lights (for populated, mid/high-TL Cepheus worlds)
+        if (u_cityLights == 1 && !isOcean && iceMask < 0.55 && u_popNorm > 0.25 && u_tlNorm > 0.22) {
+          float nightMask = smoothstep(0.06, -0.18, ndotlMacro);
+          if (nightMask > 0.01) {
+            float coastPref = exp(-max(0.0, hShaped - u_seaLevel) * 14.0);
+            float cluster = fbm(sp * 14.0 + u_seedA * 2.1, 4) * 0.5 + 0.5;
+            float sparks = snoise(sp * 75.0 + u_seedB * 3.0) * 0.5 + 0.5;
+            float cityThresh = mix(0.76, 0.42, u_popNorm);
+            float city = smoothstep(cityThresh, cityThresh + 0.14, cluster * (0.62 + 0.55 * coastPref))
+                       * smoothstep(0.52, 0.82, sparks);
+            vec3 cityGlow = vec3(1.0, 0.74, 0.36) * city * nightMask * (0.45 + 0.75 * u_tlNorm) * (1.0 - cloudAlpha * 0.65);
+            litSurface += cityGlow;
+          }
+        }
+
+        // Atmospheric Fresnel Limb Rayleigh Scattering
+        if (u_atmoCode > 0 && u_atmoGlow > 0.01) {
+          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.1);
+          float atmoSun = smoothstep(-0.35, 0.65, ndotlMacro);
+          vec3 rayleigh = u_atmoColor * fresnel * (0.14 + 0.92 * atmoSun) * u_atmoGlow * u_sunIntensity;
+          litSurface += rayleigh;
+        }
+
+        // Crisp circular disk edge feather inside sub-sample
+        return vec4(max(litSurface, vec3(0.0)), 1.0);
+      }
+
+      vec2 getSsaaOffset(int mode, int idx) {
+        if (mode <= 1) return vec2(0.0, 0.0);
+        if (mode == 2) {
+          // 2x2 Rotated Grid Supersampling (RGSS)
+          if (idx == 0) return vec2(-0.125, -0.375);
+          if (idx == 1) return vec2( 0.375, -0.125);
+          if (idx == 2) return vec2(-0.375,  0.125);
+          return vec2( 0.125,  0.375);
+        }
+        if (mode == 3) {
+          float fy = floor(float(idx) / 3.0);
+          float fx = float(idx) - fy * 3.0;
+          return (vec2(fx, fy) - 1.0) * 0.333333;
+        }
+        float fy = floor(float(idx) / 4.0);
+        float fx = float(idx) - fy * 4.0;
+        return (vec2(fx, fy) + 0.5) * 0.25 - 0.5;
+      }
+
+      void main() {
+        vec2 baseFrag = gl_FragCoord.xy + u_tileOffset;
+        vec4 accum = vec4(0.0);
+        int totalSamples = (u_ssaa <= 1) ? 1 : (u_ssaa == 2 ? 4 : (u_ssaa == 3 ? 9 : 16));
+
+        for (int i = 0; i < 16; i++) {
+          if (i >= totalSamples) break;
+          vec4 s = renderSubSample(baseFrag + getSsaaOffset(u_ssaa, i));
+          // Accumulate premultiplied linear color so transparent edges anti-alias cleanly
+          accum += vec4(s.rgb * s.a, s.a);
+        }
+        accum /= float(totalSamples);
+
+        if (accum.a <= 0.0001) {
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        } else {
+          // Un-premultiply linear RGB, apply sRGB gamma 1/2.2, output non-premultiplied RGBA
+          vec3 unpremult = accum.rgb / accum.a;
+          vec3 srgb = pow(clamp(unpremult, 0.0, 1.0), vec3(1.0 / 2.2));
+          gl_FragColor = vec4(srgb, clamp(accum.a, 0.0, 1.0));
+        }
+      }
+    `;
+
+    /* =========================================================================
+       6. WEBGL PIPELINE, 8K×4K MASTER FBO CACHE & TILED RENDERER
+       ========================================================================= */
+    const TILE_SIZE = 1024;
+    let glCtx = null;
+    let glTileCanvas = null;
+    let bakeProgram = null;
+    let viewProgram = null;
+    let quadBuffer = null;
+
+    let masterFbo = null;
+    let masterTex = null;
+    let masterTexW = 0;
+    let masterTexH = 0;
+    let masterCacheKey = "";
+    let maxGpuTexSize = 4096;
+
+    function compileShader(gl, type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(sh);
+        gl.deleteShader(sh);
+        throw new Error("GLSL Compile Error: " + log);
+      }
+      return sh;
+    }
+
+    function createProgram(gl, vsSrc, fsSrc) {
+      const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
+      const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        const log = gl.getProgramInfoLog(prog);
+        throw new Error("GLSL Link Error: " + log);
+      }
+      return prog;
+    }
+
+    function initWebGL() {
+      if (glCtx) return true;
+      try {
+        glTileCanvas = document.createElement("canvas");
+        glTileCanvas.width = TILE_SIZE;
+        glTileCanvas.height = TILE_SIZE;
+
+        const attrs = {
+          alpha: true,
+          premultipliedAlpha: false,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          preserveDrawingBuffer: true
+        };
+        glCtx = glTileCanvas.getContext("webgl", attrs) || glTileCanvas.getContext("experimental-webgl", attrs);
+        if (!glCtx) return false;
+
+        const maxTex = glCtx.getParameter(glCtx.MAX_TEXTURE_SIZE) || 4096;
+        const maxRb = glCtx.getParameter(glCtx.MAX_RENDERBUFFER_SIZE) || 4096;
+        maxGpuTexSize = Math.min(maxTex, maxRb);
+
+        bakeProgram = createProgram(glCtx, VERTEX_SHADER_SRC, BAKE_FRAGMENT_SHADER_SRC);
+        viewProgram = createProgram(glCtx, VERTEX_SHADER_SRC, VIEW_FRAGMENT_SHADER_SRC);
+
+        quadBuffer = glCtx.createBuffer();
+        glCtx.bindBuffer(glCtx.ARRAY_BUFFER, quadBuffer);
+        glCtx.bufferData(
+          glCtx.ARRAY_BUFFER,
+          new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+          glCtx.STATIC_DRAW
+        );
+        return true;
+      } catch (err) {
+        console.warn("WebGL initialization failed, falling back to CPU Canvas 2D:", err);
+        glCtx = null;
+        return false;
+      }
+    }
+
+    function invalidateMasterHeightmap() {
+      masterCacheKey = "";
+    }
+
+    function computeSeedOffsets() {
+      const rng = createRng(state.seed + "-terrain").next;
+      return {
+        seedA: [(rng() - 0.5) * 40, (rng() - 0.5) * 40, (rng() - 0.5) * 40],
+        seedB: [(rng() - 0.5) * 40, (rng() - 0.5) * 40, (rng() - 0.5) * 40]
+      };
+    }
+
+    function computeCraterWeight() {
+      const a = state.uwp.atmo;
+      if (a === 0) return 0.95;
+      if (a === 1) return 0.65;
+      if (a <= 3) return 0.25;
+      return 0.0;
+    }
+
+    function ensureMasterHeightmapBaked(gl, seedOffsets) {
+      let targetW = Math.min(state.masterWidth, maxGpuTexSize);
+      let targetH = Math.floor(targetW / 2);
+      const craterW = computeCraterWeight();
+
+      const key = `${state.seed}|${targetW}x${targetH}|${state.continentScale.toFixed(3)}|${craterW.toFixed(3)}`;
+      if (masterCacheKey === key && masterTex && masterTexW === targetW && masterTexH === targetH) {
+        return { w: masterTexW, h: masterTexH, rebaked: false };
+      }
+
+      if (!masterTex || masterTexW !== targetW || masterTexH !== targetH) {
+        const tryAllocFbo = (w, h) => {
+          if (masterTex) gl.deleteTexture(masterTex);
+          if (masterFbo) gl.deleteFramebuffer(masterFbo);
+
+          // Clear any stale GL errors before allocation test
+          while (gl.getError() !== gl.NO_ERROR) {}
+
+          masterTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, masterTex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+          masterFbo = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, masterFbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, masterTex, 0);
+
+          const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+          const err = gl.getError();
+          return status === gl.FRAMEBUFFER_COMPLETE && err === gl.NO_ERROR;
+        };
+
+        while (targetW >= 2048) {
+          targetH = Math.floor(targetW / 2);
+          if (tryAllocFbo(targetW, targetH)) break;
+          maxGpuTexSize = Math.floor(targetW / 2);
+          targetW = maxGpuTexSize;
+        }
+
+        masterTexW = targetW;
+        masterTexH = targetH;
+      }
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, masterFbo);
+      gl.useProgram(bakeProgram);
+
+      const posLoc = gl.getAttribLocation(bakeProgram, "a_pos");
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+      gl.uniform2f(gl.getUniformLocation(bakeProgram, "u_bakeRes"), targetW, targetH);
+      gl.uniform3fv(gl.getUniformLocation(bakeProgram, "u_seedA"), seedOffsets.seedA);
+      gl.uniform3fv(gl.getUniformLocation(bakeProgram, "u_seedB"), seedOffsets.seedB);
+      gl.uniform1f(gl.getUniformLocation(bakeProgram, "u_continentScale"), state.continentScale);
+      gl.uniform1f(gl.getUniformLocation(bakeProgram, "u_craterWeight"), craterW);
+
+      const bakeTile = 2048;
+      for (let ty = 0; ty < targetH; ty += bakeTile) {
+        const th = Math.min(bakeTile, targetH - ty);
+        for (let tx = 0; tx < targetW; tx += bakeTile) {
+          const tw = Math.min(bakeTile, targetW - tx);
+          gl.viewport(tx, ty, tw, th);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+      }
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      masterCacheKey = `${state.seed}|${targetW}x${targetH}|${state.continentScale.toFixed(3)}|${craterW.toFixed(3)}`;
+      return { w: targetW, h: targetH, rebaked: true };
+    }
+
+    function getAutoHexDivisionsForSize(sizeCode) {
+      if (sizeCode <= 1) return 4;
+      if (sizeCode <= 3) return 6;
+      if (sizeCode <= 5) return 8;
+      if (sizeCode <= 7) return 10;
+      if (sizeCode <= 9) return 12;
+      return 14;
+    }
+
+    /* =========================================================================
+       7. OVERLAY STAMPERS (TRAVELLER SURVEY HEADER & ORBITAL TELEMETRY)
+       ========================================================================= */
+    function drawIcosahedralSurveyBanner(ctx, W, H) {
+      if (!state.icosaHeader) return;
+      const isTransparent = state.icosaTheme === 2;
+      const isParchment = state.icosaTheme === 1;
+
+      const inkMain = isTransparent ? "#000000" : (isParchment ? "#1e160d" : "#e8effd");
+      const inkSub = isTransparent ? "#111111" : (isParchment ? "#4a3822" : "#93a8cc");
+
+      const padX = Math.round(W * 0.032);
+      const topY = Math.round(H * 0.038);
+      const titleSize = Math.max(14, Math.round(Math.min(W, H) * 0.026));
+      const subSize = Math.max(11, Math.round(titleSize * 0.62));
+
+      ctx.save();
+      ctx.textBaseline = "top";
+      ctx.fillStyle = inkMain;
+      ctx.font = `700 ${titleSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+
+      const basesStr = Array.from(state.bases).join("") || "-";
+      const remStr = Array.from(state.remarks).join(" ") || "—";
+      const pbgStr = `${state.pbg.popMult}${state.pbg.belts}${state.pbg.gasGiants}`;
+      const zoneStr = state.zone === "R" ? "RED ZONE" : state.zone === "A" ? "AMBER ZONE" : "GREEN";
+
+      ctx.fillText(
+        `${state.worldName.toUpperCase()} (${state.hexLoc})  •  UWP ${formatUwpString(state.uwp)}`,
+        padX,
+        topY
+      );
+
+      ctx.fillStyle = inkSub;
+      ctx.font = `600 ${subSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.fillText(
+        `BASES: ${basesStr}   REMARKS: ${remStr}   PBG: ${pbgStr}   ZONE: ${zoneStr}   CEPHEUS ICOSAHEDRAL SURVEY`,
+        padX,
+        topY + Math.round(titleSize * 1.25)
+      );
+      ctx.restore();
+    }
+
+    function drawOrbitalTelemetryHud(ctx, W, H) {
+      if (!state.orbitalHud) return;
+      const pad = Math.round(Math.min(W, H) * 0.032);
+      const titleSize = Math.max(14, Math.round(Math.min(W, H) * 0.022));
+      const subSize = Math.max(11, Math.round(titleSize * 0.72));
+
+      ctx.save();
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = "rgba(226, 236, 255, 0.88)";
+      ctx.font = `700 ${titleSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.fillText(`${state.worldName.toUpperCase()} [${state.hexLoc}] — ${formatUwpString(state.uwp)}`, pad, H - pad - Math.round(subSize * 1.4));
+
+      const basesStr = Array.from(state.bases).join(" ") || "None";
+      const remStr = Array.from(state.remarks).join(" ") || "None";
+      const pbgStr = `${state.pbg.popMult}${state.pbg.belts}${state.pbg.gasGiants}`;
+      ctx.fillStyle = "rgba(147, 178, 228, 0.82)";
+      ctx.font = `500 ${subSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.fillText(`Bases: ${basesStr}  |  Remarks: ${remStr}  |  PBG: ${pbgStr}  |  Zone: ${state.zone}`, pad, H - pad);
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       8. CPU CANVAS 2D FALLBACK (IF WEBGL IS UNAVAILABLE)
+       ========================================================================= */
+    function renderCpuFallback(targetCanvas, projOverride) {
+      const W = targetCanvas.width;
+      const H = targetCanvas.height;
+      const ctx = targetCanvas.getContext("2d");
+      const proj = projOverride !== undefined ? projOverride : state.projection;
+      const isTransparentIcosa = proj === 2 && state.icosaTheme === 2;
+
+      ctx.clearRect(0, 0, W, H);
+      if (!isTransparentIcosa) {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      const img = ctx.createImageData(W, H);
+      const data = img.data;
+      const palette = computePlanetPalette();
+      const hydroNorm = state.uwp.hydro / 10;
+      const sea = hydroNorm <= 0.01 ? 0.0 : 0.18 + hydroNorm * 0.64;
+      const az = (state.sunAzimuth * Math.PI) / 180;
+      const el = (state.sunElevation * Math.PI) / 180;
+      const sx = Math.cos(el) * Math.sin(az);
+      const sy = Math.sin(el);
+      const sz = Math.cos(el) * Math.cos(az);
+      const minSide = Math.min(W, H);
+      const realism = state.biomeRealism / 100;
+
+      // Lightweight deterministic 3D value noise for CPU fallback
+      const seedNum = xmur3(state.seed)();
+      function hash3(ix, iy, iz) {
+        let n = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(iz, 1274126177) + seedNum) | 0;
+        n = Math.imul(n ^ (n >>> 13), 1274126177);
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+      }
+      function vnoise3(x, y, z) {
+        const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+        const fx = x - ix, fy = y - iy, fz = z - iz;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+        const c000 = hash3(ix, iy, iz), c100 = hash3(ix + 1, iy, iz);
+        const c010 = hash3(ix, iy + 1, iz), c110 = hash3(ix + 1, iy + 1, iz);
+        const c001 = hash3(ix, iy, iz + 1), c101 = hash3(ix + 1, iy, iz + 1);
+        const c011 = hash3(ix, iy + 1, iz + 1), c111 = hash3(ix + 1, iy + 1, iz + 1);
+        const x00 = c000 + (c100 - c000) * ux, x10 = c010 + (c110 - c010) * ux;
+        const x01 = c001 + (c101 - c001) * ux, x11 = c011 + (c111 - c011) * ux;
+        const y0 = x00 + (x10 - x00) * uy, y1 = x01 + (x11 - x01) * uy;
+        return y0 + (y1 - y0) * uz;
+      }
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const idx = (y * W + x) * 4;
+          let px = 0, py = 0, pz = 1, shade = 1;
+
+          if (proj === 0) {
+            const nx = (x - 0.5 * W) / (0.5 * minSide * 0.82);
+            const ny = (0.5 * H - y) / (0.5 * minSide * 0.82);
+            const r2 = nx * nx + ny * ny;
+            if (r2 > 1) {
+              data[idx + 3] = 255;
+              continue;
+            }
+            pz = Math.sqrt(1 - r2);
+            px = nx;
+            py = ny;
+            shade = Math.max(state.ambientFill, px * sx + py * sy + pz * sz);
+          } else {
+            const lon = ((x / W) - 0.5) * 2 * Math.PI;
+            const lat = proj === 1 ? Math.asin(Math.max(-1, Math.min(1, 1 - 2 * (y / H)))) : (0.5 - y / H) * Math.PI;
+            px = Math.cos(lat) * Math.sin(lon);
+            py = Math.sin(lat);
+            pz = Math.cos(lat) * Math.cos(lon);
+          }
+
+          const sc = state.continentScale * 2.2;
+          const hBase = 0.52 * vnoise3(px * sc, py * sc, pz * sc) +
+                        0.28 * vnoise3(px * sc * 2.3, py * sc * 2.3, pz * sc * 2.3) +
+                        0.20 * vnoise3(px * sc * 5.1, py * sc * 5.1, pz * sc * 5.1);
+
+          if (proj === 3) {
+            const g = Math.max(0, Math.min(255, Math.round(hBase * 255)));
+            data[idx] = g; data[idx + 1] = g; data[idx + 2] = g; data[idx + 3] = 255;
+            continue;
+          }
+
+          const isOcean = hydroNorm > 0.005 && hBase <= sea;
+          const absLat = Math.abs(py);
+          const temp = realism >= 0
+            ? (1.0 - absLat * 1.15) * realism + 0.55 * (1 - realism)
+            : (-0.1 + absLat * 1.15) * (-realism) + 0.55 * (1 + realism);
+          const hShaped = isOcean ? hBase : sea + (hBase - sea) * (0.25 + 0.85 * state.terrainRoughness);
+          let col = isOcean
+            ? palette.oceanDeep
+            : (hShaped - sea > 0.28 ? palette.landHigh : (temp > 0.65 && realism > 0.2 ? palette.landArid : palette.landLush));
+          if (state.iceCap > 0.02 && temp < state.iceCap * 0.55) col = palette.iceColor;
+
+          data[idx] = Math.min(255, Math.round(Math.pow(col[0] * shade, 1 / 2.2) * 255));
+          data[idx + 1] = Math.min(255, Math.round(Math.pow(col[1] * shade, 1 / 2.2) * 255));
+          data[idx + 2] = Math.min(255, Math.round(Math.pow(col[2] * shade, 1 / 2.2) * 255));
+          data[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    /* =========================================================================
+       9. MAIN GPU RENDER ORCHESTRATOR
+       ========================================================================= */
+    let renderTimer = null;
+
+    function fitPreviewCanvasToStage() {
+      const stage = document.querySelector(".canvas-stage");
+      const canvas = document.getElementById("planetCanvas");
+      if (!stage || !canvas) return;
+      const rect = stage.getBoundingClientRect();
+      const availW = Math.max(64, rect.width - 32);
+      const availH = Math.max(64, rect.height - 32);
+      const aspect = (canvas.width || 1) / (canvas.height || 1);
+
+      let cssW = availW;
+      let cssH = cssW / aspect;
+      if (cssH > availH) {
+        cssH = availH;
+        cssW = cssH * aspect;
+      }
+      canvas.style.width = `${Math.floor(cssW)}px`;
+      canvas.style.height = `${Math.floor(cssH)}px`;
+    }
+
+    function scheduleRender(delayMs = 24) {
+      if (renderTimer) clearTimeout(renderTimer);
+      renderTimer = setTimeout(() => {
+        renderTimer = null;
+        renderToCanvas(document.getElementById("planetCanvas"), state.width, state.height, state.projection, state.ssaa);
+      }, delayMs);
+    }
+
+    function renderToCanvas(targetCanvas, outW, outH, projMode, ssaaSamples) {
+      const t0 = performance.now();
+      const W = Math.max(64, Math.min(8192, Math.round(outW)));
+      const H = Math.max(64, Math.min(8192, Math.round(outH)));
+
+      if (targetCanvas.width !== W) targetCanvas.width = W;
+      if (targetCanvas.height !== H) targetCanvas.height = H;
+
+      if (targetCanvas.id === "planetCanvas") {
+        const isTransparentSheet = projMode === 2 && state.icosaTheme === 2;
+        targetCanvas.classList.toggle("transparent-preview", isTransparentSheet);
+        fitPreviewCanvasToStage();
+      }
+
+      if (!initWebGL()) {
+        renderCpuFallback(targetCanvas, projMode);
+        return;
+      }
+
+      const gl = glCtx;
+      const seedOffsets = computeSeedOffsets();
+      const masterInfo = ensureMasterHeightmapBaked(gl, seedOffsets);
+      const palette = computePlanetPalette();
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(viewProgram);
+
+      const posLoc = gl.getAttribLocation(viewProgram, "a_pos");
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, masterTex);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_masterTex"), 0);
+      gl.uniform2f(gl.getUniformLocation(viewProgram, "u_masterRes"), masterInfo.w, masterInfo.h);
+      gl.uniform2f(gl.getUniformLocation(viewProgram, "u_resolution"), W, H);
+
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_projection"), projMode);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_ssaa"), ssaaSamples);
+
+      const u = state.uwp;
+      const hydroNorm = u.hydro / 10.0;
+      const seaLevel = hydroNorm <= 0.005 ? 0.0 : (hydroNorm >= 0.99 ? 0.94 : 0.16 + hydroNorm * 0.68);
+
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_sizeCode"), u.size);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_atmoCode"), u.atmo);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_hydroNorm"), hydroNorm);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_seaLevel"), seaLevel);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_popNorm"), Math.min(1.0, u.pop / 10.0));
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_tlNorm"), Math.min(1.0, u.tl / 15.0));
+
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_biomeRealism"), state.biomeRealism / 100.0);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_roughness"), state.terrainRoughness);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_iceCap"), state.iceCap);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_cloudDensity"), state.cloudDensity);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_cloudSwirl"), state.cloudSwirl);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_atmoGlow"), state.atmoGlow);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_spinRad"), (state.spinDeg * Math.PI) / 180.0);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_tiltRad"), (state.axialTilt * Math.PI) / 180.0);
+
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_cityLights"), state.cityLights ? 1 : 0);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_starfield"), state.starfield ? 1 : 0);
+
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_cylType"), state.cylType);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_mapHillshade"), state.mapHillshade ? 1 : 0);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_mapClouds"), state.mapClouds ? 1 : 0);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_mapGrid"), state.mapGrid ? 1 : 0);
+
+      const hexDiv = state.icosaHexDiv > 0 ? state.icosaHexDiv : getAutoHexDivisionsForSize(u.size);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_icosaTheme"), state.icosaTheme);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_icosaStyle"), state.icosaStyle);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_icosaHexDiv"), hexDiv);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_icosaHexLines"), state.icosaHexLines ? 1 : 0);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_icosaHillshade"), state.icosaHillshade ? 1 : 0);
+
+      // Star lighting vector
+      const az = (state.sunAzimuth * Math.PI) / 180.0;
+      const el = (state.sunElevation * Math.PI) / 180.0;
+      const sunDir = [
+        Math.cos(el) * Math.sin(az),
+        Math.sin(el),
+        Math.cos(el) * Math.cos(az)
+      ];
+      const starCol = srgbHexToLinearRgb(state.starColorHex);
+
+      gl.uniform3fv(gl.getUniformLocation(viewProgram, "u_sunDir"), sunDir);
+      gl.uniform3fv(gl.getUniformLocation(viewProgram, "u_starColor"), starCol);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_sunIntensity"), state.sunIntensity);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_ambient"), state.ambientFill);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_termSoft"), state.terminatorSoft);
+
+      gl.uniform3fv(gl.getUniformLocation(viewProgram, "u_seedA"), seedOffsets.seedA);
+      gl.uniform3fv(gl.getUniformLocation(viewProgram, "u_seedB"), seedOffsets.seedB);
+
+      const set3fv = (name, val) => gl.uniform3fv(gl.getUniformLocation(viewProgram, name), val);
+      set3fv("u_atmoColor", palette.atmoColor);
+      set3fv("u_oceanDeep", palette.oceanDeep);
+      set3fv("u_oceanShallow", palette.oceanShallow);
+      set3fv("u_landLush", palette.landLush);
+      set3fv("u_landTemperate", palette.landTemperate);
+      set3fv("u_landArid", palette.landArid);
+      set3fv("u_landTundra", palette.landTundra);
+      set3fv("u_landHigh", palette.landHigh);
+      set3fv("u_cloudTint", palette.cloudTint);
+      set3fv("u_iceColor", palette.iceColor);
+
+      // Tiled High-Res Offscreen Render -> 2D Target Canvas (preserving alpha transparency!)
+      const ctx2d = targetCanvas.getContext("2d");
+      ctx2d.clearRect(0, 0, W, H);
+      ctx2d.globalCompositeOperation = "source-over";
+
+      const tileOffsetLoc = gl.getUniformLocation(viewProgram, "u_tileOffset");
+      for (let ty = 0; ty < H; ty += TILE_SIZE) {
+        const th = Math.min(TILE_SIZE, H - ty);
+        for (let tx = 0; tx < W; tx += TILE_SIZE) {
+          const tw = Math.min(TILE_SIZE, W - tx);
+          gl.viewport(0, 0, tw, th);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.uniform2f(tileOffsetLoc, tx, ty);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+          // WebGL y=0 is bottom; Canvas 2D y=0 is top
+          const srcY = TILE_SIZE - th;
+          const dstY = H - ty - th;
+          ctx2d.drawImage(glTileCanvas, 0, srcY, tw, th, tx, dstY, tw, th);
+        }
+      }
+
+      if (projMode === 2) {
+        drawIcosahedralSurveyBanner(ctx2d, W, H);
+      } else if (projMode === 0) {
+        drawOrbitalTelemetryHud(ctx2d, W, H);
+      }
+
+      const elapsed = Math.round(performance.now() - t0);
+      if (targetCanvas.id === "planetCanvas") {
+        const statusEl = document.getElementById("renderStatusText");
+        if (statusEl) {
+          statusEl.textContent = `${masterInfo.rebaked ? "8K Baked + " : ""}Rendered ${W}×${H} (${ssaaSamples}× SSAA) in ${elapsed} ms`;
+        }
+        const leftSum = document.getElementById("bottomSummaryLeft");
+        if (leftSum) {
+          leftSum.textContent = `Master Spherical Buffer: ${masterInfo.w}×${masterInfo.h} (16-bit packed elevation)`;
+        }
+        const rightSum = document.getElementById("bottomSummaryRight");
+        if (rightSum) {
+          const projNames = ["Space Sphere", "Equal-Area Map", "Traveller Hex Net", "Raw Master Heightmap"];
+          rightSum.textContent = `${projNames[projMode]} • ${W}×${H} • ${ssaaSamples}×${ssaaSamples} SSAA`;
+        }
+      }
+    }
+
+    /* =========================================================================
+       10. UI SYNCHRONIZATION, STAR PAD WIDGET & EXPORTERS
+       ========================================================================= */
+    function toggleSection(headerEl) {
+      headerEl.parentElement.classList.toggle("collapsed");
+    }
+    window.toggleSection = toggleSection;
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById("toastMsg");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("visible");
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.remove("visible"), 2600);
+    }
+
+    function populateSelectOptions(id, labels) {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      sel.innerHTML = "";
+      labels.forEach((lbl, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = lbl;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderBasesChips() {
+      const wrap = document.getElementById("basesChips");
+      if (!wrap) return;
+      wrap.innerHTML = "";
+      ALL_BASES.forEach((code) => {
+        const chip = document.createElement("span");
+        chip.className = "chip" + (state.bases.has(code) ? " active" : "");
+        chip.textContent = code;
+        chip.addEventListener("click", () => {
+          if (state.bases.has(code)) state.bases.delete(code);
+          else state.bases.add(code);
+          renderBasesChips();
+          updateDatasheetUI();
+          scheduleRender(20);
+        });
+        wrap.appendChild(chip);
+      });
+    }
+
+    function renderRemarksChips() {
+      const wrap = document.getElementById("remarksChips");
+      if (!wrap) return;
+      wrap.innerHTML = "";
+      ALL_REMARKS.forEach((code) => {
+        const chip = document.createElement("span");
+        chip.className = "chip" + (state.remarks.has(code) ? " active" : "");
+        chip.textContent = code;
+        chip.addEventListener("click", () => {
+          state.autoRemarks = false;
+          document.getElementById("chkAutoRemarks").checked = false;
+          if (state.remarks.has(code)) state.remarks.delete(code);
+          else state.remarks.add(code);
+          renderRemarksChips();
+          syncPaletteControlsUI();
+          updateDatasheetUI();
+          scheduleRender(20);
+        });
+        wrap.appendChild(chip);
+      });
+    }
+
+    function updateDatasheetUI() {
+      const uwpStr = formatUwpString(state.uwp);
+      document.getElementById("uwpQuickInput").value = uwpStr;
+      document.getElementById("hudWorldName").textContent = state.worldName || "Unnamed";
+      document.getElementById("hudHex").textContent = state.hexLoc || "0000";
+      document.getElementById("hudUwp").textContent = uwpStr;
+      document.getElementById("hudBases").textContent = Array.from(state.bases).join(" ") || "—";
+      document.getElementById("hudRemarks").textContent = Array.from(state.remarks).join(" ") || "—";
+      document.getElementById("hudPbg").textContent = `${state.pbg.popMult}${state.pbg.belts}${state.pbg.gasGiants}`;
+
+      const zEl = document.getElementById("hudZone");
+      zEl.className = `zone-pill zone-${state.zone}`;
+      zEl.textContent = state.zone === "R" ? "RED" : state.zone === "A" ? "AMBER" : "GREEN";
+    }
+
+    function formatRealismLabel(v) {
+      const sign = v > 0 ? "+" : "";
+      const tag = v >= 45 ? "Realistic" : v <= -45 ? "Anti-Real" : "Mixed";
+      return `${sign}${v} (${tag})`;
+    }
+
+    function drawLightWidget() {
+      const c = document.getElementById("lightPadCanvas");
+      if (!c) return;
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      const cx = w / 2, cy = h / 2, rad = w * 0.41;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Sphere preview silhouette
+      const az = (state.sunAzimuth * Math.PI) / 180;
+      const el = (state.sunElevation * Math.PI) / 180;
+      const lx = Math.cos(el) * Math.sin(az);
+      const ly = -Math.sin(el);
+
+      const grad = ctx.createRadialGradient(
+        cx + lx * rad * 0.55,
+        cy + ly * rad * 0.55,
+        rad * 0.08,
+        cx,
+        cy,
+        rad
+      );
+      grad.addColorStop(0, "#93c5fd");
+      grad.addColorStop(0.55, "#1e3a8a");
+      grad.addColorStop(1, "#050811");
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = "#3b4f7a";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Crosshairs
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - rad, cy); ctx.lineTo(cx + rad, cy);
+      ctx.moveTo(cx, cy - rad); ctx.lineTo(cx, cy + rad);
+      ctx.stroke();
+
+      // Star indicator dot
+      const dotX = cx + (state.sunAzimuth / 180) * rad;
+      const dotY = cy - (state.sunElevation / 90) * rad;
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = state.starColorHex;
+      ctx.fill();
+      ctx.strokeStyle = "#000";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function syncProjectionPanelsUI() {
+      document.querySelectorAll(".mode-btn").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.proj) === state.projection);
+      });
+      document.getElementById("equalAreaOptions").style.display = state.projection === 1 ? "flex" : "none";
+      document.getElementById("icosaOptions").style.display = state.projection === 2 ? "flex" : "none";
+    }
+
+    function syncAllControlsFromState() {
+      document.getElementById("worldNameInput").value = state.worldName;
+      document.getElementById("hexLocInput").value = state.hexLoc;
+      document.getElementById("seedInput").value = state.seed;
+
+      document.getElementById("selStarport").value = state.uwp.starport;
+      document.getElementById("selSize").value = String(state.uwp.size);
+      document.getElementById("selAtmo").value = String(state.uwp.atmo);
+      document.getElementById("selHydro").value = String(state.uwp.hydro);
+      document.getElementById("selPop").value = String(state.uwp.pop);
+      document.getElementById("selGov").value = String(state.uwp.gov);
+      document.getElementById("selLaw").value = String(state.uwp.law);
+      document.getElementById("selTl").value = String(state.uwp.tl);
+      document.getElementById("selZone").value = state.zone;
+
+      document.getElementById("pbgPop").value = state.pbg.popMult;
+      document.getElementById("pbgBelts").value = state.pbg.belts;
+      document.getElementById("pbgGG").value = state.pbg.gasGiants;
+      document.getElementById("chkAutoRemarks").checked = state.autoRemarks;
+
+      document.getElementById("masterResSelect").value = String(state.masterWidth);
+      document.getElementById("cylTypeSelect").value = String(state.cylType);
+      document.getElementById("chkMapHillshade").checked = state.mapHillshade;
+      document.getElementById("chkMapClouds").checked = state.mapClouds;
+      document.getElementById("chkMapGrid").checked = state.mapGrid;
+
+      document.getElementById("icosaThemeSelect").value = String(state.icosaTheme);
+      document.getElementById("icosaStyleSelect").value = String(state.icosaStyle);
+      document.getElementById("icosaHexDivSelect").value = String(state.icosaHexDiv);
+      document.getElementById("chkIcosaHexLines").checked = state.icosaHexLines;
+      document.getElementById("chkIcosaHillshade").checked = state.icosaHillshade;
+      document.getElementById("chkIcosaHeader").checked = state.icosaHeader;
+
+      document.getElementById("rngBiomeRealism").value = state.biomeRealism;
+      document.getElementById("valBiomeRealism").textContent = formatRealismLabel(state.biomeRealism);
+
+      document.getElementById("rngRoughness").value = state.terrainRoughness;
+      document.getElementById("valRoughness").textContent = state.terrainRoughness.toFixed(2);
+
+      document.getElementById("rngContinent").value = state.continentScale;
+      document.getElementById("valContinent").textContent = state.continentScale.toFixed(2);
+
+      document.getElementById("rngIceCap").value = state.iceCap;
+      document.getElementById("valIceCap").textContent = state.iceCap.toFixed(2);
+
+      document.getElementById("rngClouds").value = state.cloudDensity;
+      document.getElementById("valClouds").textContent = state.cloudDensity.toFixed(2);
+
+      document.getElementById("rngSwirl").value = state.cloudSwirl;
+      document.getElementById("valSwirl").textContent = state.cloudSwirl.toFixed(2);
+
+      document.getElementById("rngAtmoGlow").value = state.atmoGlow;
+      document.getElementById("valAtmoGlow").textContent = state.atmoGlow.toFixed(2);
+
+      document.getElementById("rngSpin").value = state.spinDeg;
+      document.getElementById("valSpin").textContent = `${state.spinDeg}°`;
+
+      document.getElementById("rngTilt").value = state.axialTilt;
+      document.getElementById("valTilt").textContent = `${state.axialTilt}°`;
+
+      document.getElementById("chkCityLights").checked = state.cityLights;
+      document.getElementById("chkStarfield").checked = state.starfield;
+      document.getElementById("chkOrbitalHud").checked = state.orbitalHud;
+
+      document.getElementById("rngAzimuth").value = state.sunAzimuth;
+      document.getElementById("valAzimuth").textContent = `${state.sunAzimuth > 0 ? "+" : ""}${state.sunAzimuth}°`;
+
+      document.getElementById("rngElevation").value = state.sunElevation;
+      document.getElementById("valElevation").textContent = `${state.sunElevation > 0 ? "+" : ""}${state.sunElevation}°`;
+
+      document.getElementById("rngSunInt").value = state.sunIntensity;
+      document.getElementById("valSunInt").textContent = state.sunIntensity.toFixed(2);
+
+      document.getElementById("rngAmbient").value = state.ambientFill;
+      document.getElementById("valAmbient").textContent = state.ambientFill.toFixed(2);
+
+      document.getElementById("rngTermSoft").value = state.terminatorSoft;
+      document.getElementById("valTermSoft").textContent = state.terminatorSoft.toFixed(2);
+
+      document.getElementById("selStarClass").value = state.starColorHex;
+
+      document.getElementById("resWidth").value = state.width;
+      document.getElementById("resHeight").value = state.height;
+      document.getElementById("selSsaa").value = String(state.ssaa);
+
+      syncProjectionPanelsUI();
+      renderBasesChips();
+      renderRemarksChips();
+      syncPaletteControlsUI();
+      updateDatasheetUI();
+      drawLightWidget();
+    }
+
+    function applyIdealAspectForCurrentProjection() {
+      if (state.projection === 0) {
+        state.width = 2160;
+        state.height = 2160;
+      } else if (state.projection === 1) {
+        if (state.cylType === 0) {
+          // Lambert Equal-Area true pi : 1 aspect
+          state.width = 4398;
+          state.height = 1400;
+        } else {
+          state.width = 4320;
+          state.height = 2160;
+        }
+      } else if (state.projection === 2) {
+        // Unfolded 5.5 x (3 * sqrt(3)/2) icosahedron net + banner padding
+        state.width = 3840;
+        state.height = 1960;
+      } else {
+        state.width = 4096;
+        state.height = 2048;
+      }
+      document.getElementById("resWidth").value = state.width;
+      document.getElementById("resHeight").value = state.height;
+    }
+
+    function exportCanvasPng(canvas, filename) {
+      if (canvas.toBlob) {
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+        }, "image/png");
+      } else {
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/png");
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    }
+
+    function export8kMasterHeightmapPng() {
+      showToast("Rendering full master heightmap PNG...");
+      setTimeout(() => {
+        const expW = Math.min(state.masterWidth, maxGpuTexSize || 8192);
+        const expH = Math.floor(expW / 2);
+        const offCanvas = document.createElement("canvas");
+        renderToCanvas(offCanvas, expW, expH, 3, 1);
+        const cleanName = (state.worldName || "planet").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        exportCanvasPng(offCanvas, `${cleanName}_${formatUwpString(state.uwp)}_heightmap_${expW}x${expH}.png`);
+        showToast(`Exported ${expW}×${expH} master heightmap PNG`);
+      }, 30);
+    }
+
+    function exportWorldJson() {
+      const payload = {
+        generator: "Cepheus Engine SRD Procedural Planet & Cartography Generator",
+        worldName: state.worldName,
+        hex: state.hexLoc,
+        seed: state.seed,
+        uwpString: formatUwpString(state.uwp),
+        uwp: { ...state.uwp },
+        bases: Array.from(state.bases),
+        remarks: Array.from(state.remarks),
+        zone: state.zone,
+        pbg: { ...state.pbg },
+        climatologyAndSurface: {
+          biomeRealism: state.biomeRealism,
+          terrainRoughness: state.terrainRoughness,
+          continentScale: state.continentScale,
+          iceCap: state.iceCap,
+          cloudDensity: state.cloudDensity,
+          cloudSwirl: state.cloudSwirl,
+          atmoGlow: state.atmoGlow,
+          spinDeg: state.spinDeg,
+          axialTilt: state.axialTilt,
+          cityLights: state.cityLights,
+          colorOverrides: { ...state.colorOverrides }
+        },
+        lighting: {
+          sunAzimuth: state.sunAzimuth,
+          sunElevation: state.sunElevation,
+          sunIntensity: state.sunIntensity,
+          ambientFill: state.ambientFill,
+          terminatorSoft: state.terminatorSoft,
+          starColorHex: state.starColorHex
+        }
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const cleanName = (state.worldName || "world").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      a.href = url;
+      a.download = `${cleanName}_${formatUwpString(state.uwp)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast("Exported Cepheus World JSON datasheet");
+    }
+
+    function saveStandaloneOfflineHtml() {
+      const htmlSrc = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([htmlSrc], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cepheus_planet_generator_offline.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast("Saved standalone offline HTML file");
+    }
+
+    /* =========================================================================
+       11. EVENT BINDINGS & STARTUP
+       ========================================================================= */
+    function bindAllEvents() {
+      document.getElementById("worldNameInput").addEventListener("input", (e) => {
+        state.worldName = e.target.value;
+        updateDatasheetUI();
+        if (state.projection === 2 || state.orbitalHud) scheduleRender(40);
+      });
+
+      document.getElementById("hexLocInput").addEventListener("input", (e) => {
+        state.hexLoc = e.target.value;
+        updateDatasheetUI();
+        if (state.projection === 2 || state.orbitalHud) scheduleRender(40);
+      });
+
+      document.getElementById("seedInput").addEventListener("change", (e) => {
+        state.seed = e.target.value.trim() || "CEPHEUS-DEFAULT";
+        invalidateMasterHeightmap();
+        syncPaletteControlsUI();
+        scheduleRender(15);
+      });
+
+      document.getElementById("btnNewSeed").addEventListener("click", () => {
+        state.seed = `${state.hexLoc || "0101"}-${formatUwpString(state.uwp)}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+        document.getElementById("seedInput").value = state.seed;
+        invalidateMasterHeightmap();
+        syncPaletteControlsUI();
+        scheduleRender(15);
+      });
+
+      document.getElementById("btnRollWorld").addEventListener("click", () => {
+        rollRandomCepheusWorld();
+        showToast(`Rolled ${state.worldName} (${formatUwpString(state.uwp)})`);
+      });
+
+      document.getElementById("btnRenderNow").addEventListener("click", () => {
+        scheduleRender(5);
+      });
+
+      // Projection Mode Buttons
+      document.querySelectorAll(".mode-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextProj = Number(btn.dataset.proj);
+          if (state.projection !== nextProj) {
+            state.projection = nextProj;
+            applyIdealAspectForCurrentProjection();
+            syncProjectionPanelsUI();
+            scheduleRender(15);
+          }
+        });
+      });
+
+      document.getElementById("masterResSelect").addEventListener("change", (e) => {
+        state.masterWidth = Number(e.target.value);
+        invalidateMasterHeightmap();
+        scheduleRender(15);
+      });
+
+      document.getElementById("cylTypeSelect").addEventListener("change", (e) => {
+        state.cylType = Number(e.target.value);
+        applyIdealAspectForCurrentProjection();
+        scheduleRender(15);
+      });
+      document.getElementById("chkMapHillshade").addEventListener("change", (e) => {
+        state.mapHillshade = e.target.checked;
+        scheduleRender(15);
+      });
+      document.getElementById("chkMapClouds").addEventListener("change", (e) => {
+        state.mapClouds = e.target.checked;
+        scheduleRender(15);
+      });
+      document.getElementById("chkMapGrid").addEventListener("change", (e) => {
+        state.mapGrid = e.target.checked;
+        scheduleRender(15);
+      });
+
+      document.getElementById("icosaThemeSelect").addEventListener("change", (e) => {
+        state.icosaTheme = Number(e.target.value);
+        scheduleRender(15);
+      });
+      document.getElementById("icosaStyleSelect").addEventListener("change", (e) => {
+        state.icosaStyle = Number(e.target.value);
+        scheduleRender(15);
+      });
+      document.getElementById("icosaHexDivSelect").addEventListener("change", (e) => {
+        state.icosaHexDiv = Number(e.target.value);
+        scheduleRender(15);
+      });
+      document.getElementById("chkIcosaHexLines").addEventListener("change", (e) => {
+        state.icosaHexLines = e.target.checked;
+        scheduleRender(15);
+      });
+      document.getElementById("chkIcosaHillshade").addEventListener("change", (e) => {
+        state.icosaHillshade = e.target.checked;
+        scheduleRender(15);
+      });
+      document.getElementById("chkIcosaHeader").addEventListener("change", (e) => {
+        state.icosaHeader = e.target.checked;
+        scheduleRender(15);
+      });
+
+      // UWP Controls
+      const onUwpChanged = (affectsCraters = false) => {
+        if (state.autoRemarks) {
+          state.remarks = deriveCepheusRemarks(state.uwp);
+        }
+        syncVisualDefaultsFromUwp();
+        if (affectsCraters) invalidateMasterHeightmap();
+        syncAllControlsFromState();
+        scheduleRender(15);
+      };
+
+      document.getElementById("btnApplyUwp").addEventListener("click", () => {
+        const parsed = parseUwpString(document.getElementById("uwpQuickInput").value);
+        if (!parsed) {
+          showToast("Invalid UWP format (expected e.g. A788899-C)");
+          return;
+        }
+        const atmoChanged = parsed.atmo !== state.uwp.atmo;
+        state.uwp = parsed;
+        onUwpChanged(atmoChanged);
+      });
+
+      document.getElementById("uwpQuickInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") document.getElementById("btnApplyUwp").click();
+      });
+
+      document.getElementById("selStarport").addEventListener("change", (e) => { state.uwp.starport = e.target.value; onUwpChanged(false); });
+      document.getElementById("selSize").addEventListener("change", (e) => { state.uwp.size = Number(e.target.value); onUwpChanged(false); });
+      document.getElementById("selAtmo").addEventListener("change", (e) => { state.uwp.atmo = Number(e.target.value); onUwpChanged(true); });
+      document.getElementById("selHydro").addEventListener("change", (e) => { state.uwp.hydro = Number(e.target.value); onUwpChanged(false); });
+      document.getElementById("selPop").addEventListener("change", (e) => { state.uwp.pop = Number(e.target.value); onUwpChanged(false); });
+      document.getElementById("selGov").addEventListener("change", (e) => { state.uwp.gov = Number(e.target.value); onUwpChanged(false); });
+      document.getElementById("selLaw").addEventListener("change", (e) => { state.uwp.law = Number(e.target.value); onUwpChanged(false); });
+      document.getElementById("selTl").addEventListener("change", (e) => { state.uwp.tl = Number(e.target.value); onUwpChanged(false); });
+
+      document.getElementById("selZone").addEventListener("change", (e) => {
+        state.zone = e.target.value;
+        updateDatasheetUI();
+        if (state.projection === 2 || state.orbitalHud) scheduleRender(25);
+      });
+
+      ["pbgPop", "pbgBelts", "pbgGG"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", () => {
+          state.pbg.popMult = Math.max(0, Math.min(9, Number(document.getElementById("pbgPop").value) || 0));
+          state.pbg.belts = Math.max(0, Math.min(9, Number(document.getElementById("pbgBelts").value) || 0));
+          state.pbg.gasGiants = Math.max(0, Math.min(9, Number(document.getElementById("pbgGG").value) || 0));
+          updateDatasheetUI();
+          if (state.projection === 2 || state.orbitalHud) scheduleRender(25);
+        });
+      });
+
+      document.getElementById("chkAutoRemarks").addEventListener("change", (e) => {
+        state.autoRemarks = e.target.checked;
+        if (state.autoRemarks) {
+          state.remarks = deriveCepheusRemarks(state.uwp);
+          renderRemarksChips();
+          syncPaletteControlsUI();
+          updateDatasheetUI();
+          scheduleRender(20);
+        }
+      });
+
+      // Surface, Biome Realism & Clouds Sliders
+      document.getElementById("rngBiomeRealism").addEventListener("input", (e) => {
+        state.biomeRealism = Number(e.target.value);
+        document.getElementById("valBiomeRealism").textContent = formatRealismLabel(state.biomeRealism);
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngRoughness").addEventListener("input", (e) => {
+        state.terrainRoughness = Number(e.target.value);
+        document.getElementById("valRoughness").textContent = state.terrainRoughness.toFixed(2);
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngContinent").addEventListener("input", (e) => {
+        state.continentScale = Number(e.target.value);
+        document.getElementById("valContinent").textContent = state.continentScale.toFixed(2);
+        invalidateMasterHeightmap();
+        scheduleRender(35);
+      });
+
+      document.getElementById("rngIceCap").addEventListener("input", (e) => {
+        state.iceCap = Number(e.target.value);
+        document.getElementById("valIceCap").textContent = state.iceCap.toFixed(2);
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngClouds").addEventListener("input", (e) => {
+        state.cloudDensity = Number(e.target.value);
+        document.getElementById("valClouds").textContent = state.cloudDensity.toFixed(2);
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngSwirl").addEventListener("input", (e) => {
+        state.cloudSwirl = Number(e.target.value);
+        document.getElementById("valSwirl").textContent = state.cloudSwirl.toFixed(2);
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngAtmoGlow").addEventListener("input", (e) => {
+        state.atmoGlow = Number(e.target.value);
+        document.getElementById("valAtmoGlow").textContent = state.atmoGlow.toFixed(2);
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngSpin").addEventListener("input", (e) => {
+        state.spinDeg = Number(e.target.value);
+        document.getElementById("valSpin").textContent = `${state.spinDeg}°`;
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngTilt").addEventListener("input", (e) => {
+        state.axialTilt = Number(e.target.value);
+        document.getElementById("valTilt").textContent = `${state.axialTilt}°`;
+        scheduleRender(16);
+      });
+
+      document.getElementById("chkCityLights").addEventListener("change", (e) => {
+        state.cityLights = e.target.checked;
+        scheduleRender(16);
+      });
+      document.getElementById("chkStarfield").addEventListener("change", (e) => {
+        state.starfield = e.target.checked;
+        scheduleRender(16);
+      });
+      document.getElementById("chkOrbitalHud").addEventListener("change", (e) => {
+        state.orbitalHud = e.target.checked;
+        scheduleRender(16);
+      });
+
+      // Custom Surface & Biome Palette Reset All
+      document.getElementById("btnResetAllColors").addEventListener("click", () => {
+        Object.keys(state.colorOverrides).forEach((k) => {
+          state.colorOverrides[k] = null;
+        });
+        syncPaletteControlsUI();
+        scheduleRender(15);
+        showToast("Reverted all colors to UWP defaults");
+      });
+
+      // Star Lighting Pad & Sliders
+      const pad = document.getElementById("lightPadCanvas");
+      let draggingPad = false;
+      const updateFromPadEvent = (ev) => {
+        const rect = pad.getBoundingClientRect();
+        const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+        const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width - 0.5) * 2.25));
+        const ny = Math.max(-1, Math.min(1, (0.5 - (clientY - rect.top) / rect.height) * 2.25));
+        state.sunAzimuth = Math.round(nx * 180);
+        state.sunElevation = Math.round(ny * 90);
+        document.getElementById("rngAzimuth").value = state.sunAzimuth;
+        document.getElementById("valAzimuth").textContent = `${state.sunAzimuth > 0 ? "+" : ""}${state.sunAzimuth}°`;
+        document.getElementById("rngElevation").value = state.sunElevation;
+        document.getElementById("valElevation").textContent = `${state.sunElevation > 0 ? "+" : ""}${state.sunElevation}°`;
+        drawLightWidget();
+        scheduleRender(16);
+      };
+
+      pad.addEventListener("mousedown", (e) => { draggingPad = true; updateFromPadEvent(e); });
+      window.addEventListener("mousemove", (e) => { if (draggingPad) updateFromPadEvent(e); });
+      window.addEventListener("mouseup", () => { draggingPad = false; });
+      pad.addEventListener("touchstart", (e) => { draggingPad = true; updateFromPadEvent(e); e.preventDefault(); }, { passive: false });
+      pad.addEventListener("touchmove", (e) => { if (draggingPad) updateFromPadEvent(e); e.preventDefault(); }, { passive: false });
+      pad.addEventListener("touchend", () => { draggingPad = false; });
+
+      document.getElementById("rngAzimuth").addEventListener("input", (e) => {
+        state.sunAzimuth = Number(e.target.value);
+        document.getElementById("valAzimuth").textContent = `${state.sunAzimuth > 0 ? "+" : ""}${state.sunAzimuth}°`;
+        drawLightWidget();
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngElevation").addEventListener("input", (e) => {
+        state.sunElevation = Number(e.target.value);
+        document.getElementById("valElevation").textContent = `${state.sunElevation > 0 ? "+" : ""}${state.sunElevation}°`;
+        drawLightWidget();
+        scheduleRender(16);
+      });
+
+      document.querySelectorAll("[data-lightpreset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = btn.dataset.lightpreset;
+          if (p === "subtle") {
+            state.sunAzimuth = -32; state.sunElevation = 18; state.ambientFill = 0.14; state.terminatorSoft = 0.16;
+          } else if (p === "crescent") {
+            state.sunAzimuth = -118; state.sunElevation = 14; state.ambientFill = 0.04; state.terminatorSoft = 0.08;
+          } else if (p === "noon") {
+            state.sunAzimuth = -8; state.sunElevation = 6; state.ambientFill = 0.20; state.terminatorSoft = 0.18;
+          }
+          syncAllControlsFromState();
+          scheduleRender(15);
+        });
+      });
+
+      document.getElementById("rngSunInt").addEventListener("input", (e) => {
+        state.sunIntensity = Number(e.target.value);
+        document.getElementById("valSunInt").textContent = state.sunIntensity.toFixed(2);
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngAmbient").addEventListener("input", (e) => {
+        state.ambientFill = Number(e.target.value);
+        document.getElementById("valAmbient").textContent = state.ambientFill.toFixed(2);
+        scheduleRender(16);
+      });
+
+      document.getElementById("rngTermSoft").addEventListener("input", (e) => {
+        state.terminatorSoft = Number(e.target.value);
+        document.getElementById("valTermSoft").textContent = state.terminatorSoft.toFixed(2);
+        scheduleRender(16);
+      });
+
+      document.getElementById("selStarClass").addEventListener("change", (e) => {
+        state.starColorHex = e.target.value;
+        drawLightWidget();
+        scheduleRender(16);
+      });
+
+      // Output Resolution & SSAA
+      document.getElementById("resWidth").addEventListener("change", (e) => {
+        state.width = Math.max(256, Math.min(8192, Number(e.target.value) || 2160));
+        e.target.value = state.width;
+        scheduleRender(15);
+      });
+
+      document.getElementById("resHeight").addEventListener("change", (e) => {
+        state.height = Math.max(256, Math.min(8192, Number(e.target.value) || 2160));
+        e.target.value = state.height;
+        scheduleRender(15);
+      });
+
+      document.querySelectorAll("[data-res]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const [w, h] = btn.dataset.res.split("x").map(Number);
+          state.width = w;
+          state.height = h;
+          document.getElementById("resWidth").value = w;
+          document.getElementById("resHeight").value = h;
+          scheduleRender(15);
+        });
+      });
+
+      document.getElementById("btnMatchAspect").addEventListener("click", () => {
+        applyIdealAspectForCurrentProjection();
+        scheduleRender(15);
+      });
+
+      document.getElementById("selSsaa").addEventListener("change", (e) => {
+        state.ssaa = Number(e.target.value);
+        scheduleRender(15);
+      });
+
+      // Exporters
+      document.getElementById("btnExportPng").addEventListener("click", () => {
+        const canvas = document.getElementById("planetCanvas");
+        const cleanName = (state.worldName || "planet").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        const projTag = ["sphere", "equal_area", "traveller_hex", "heightmap"][state.projection];
+        exportCanvasPng(canvas, `${cleanName}_${formatUwpString(state.uwp)}_${projTag}_${canvas.width}x${canvas.height}.png`);
+        showToast(`Exported ${canvas.width}×${canvas.height} PNG`);
+      });
+
+      document.getElementById("btnExportHeightmap").addEventListener("click", export8kMasterHeightmapPng);
+      document.getElementById("btnExportJson").addEventListener("click", exportWorldJson);
+      document.getElementById("btnSaveHtml").addEventListener("click", saveStandaloneOfflineHtml);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      populateSelectOptions("selSize", SIZE_LABELS);
+      populateSelectOptions("selAtmo", ATMO_LABELS);
+      populateSelectOptions("selHydro", HYDRO_LABELS);
+      populateSelectOptions("selPop", POP_LABELS);
+      populateSelectOptions("selGov", GOV_LABELS);
+      populateSelectOptions("selLaw", LAW_LABELS);
+      populateSelectOptions("selTl", TL_LABELS);
+
+      state.remarks = deriveCepheusRemarks(state.uwp);
+      buildPaletteControlsDOM();
+      syncAllControlsFromState();
+      bindAllEvents();
+
+      window.addEventListener("resize", fitPreviewCanvasToStage);
+      if (typeof ResizeObserver !== "undefined") {
+        const stageEl = document.querySelector(".canvas-stage");
+        if (stageEl) new ResizeObserver(fitPreviewCanvasToStage).observe(stageEl);
+      }
+
+      scheduleRender(10);
+    });
+  </script>
+</body>
+</html>
