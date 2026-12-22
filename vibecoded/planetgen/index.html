@@ -1139,6 +1139,14 @@
 
             <div class="slider-block">
               <div class="slider-head">
+                <span class="lbl">Continent Non-Uniformity (Earthiness)</span>
+                <span class="val" id="valContinentAsym">0.65</span>
+              </div>
+              <input type="range" id="rngContinentAsym" min="0" max="1" step="0.01" value="0.65" />
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-head">
                 <span class="lbl">Polar &amp; Alpine Ice Extent</span>
                 <span class="val" id="valIceCap">0.32</span>
               </div>
@@ -1591,6 +1599,7 @@
       biomeRealism: 85,      // -100 (Anti-realistic) .. 0 (Mixed) .. +100 (Very realistic)
       terrainRoughness: 1.0, // Coastline-invariant relief [0..2]
       continentScale: 1.8,
+      continentAsymmetry: 0.65,
       iceCap: 0.32,
       cloudDensity: 0.46,
       cloudSwirl: 1.25,
@@ -2189,6 +2198,7 @@
       uniform vec3 u_seedA;
       uniform vec3 u_seedB;
       uniform float u_continentScale;
+      uniform float u_continentAsymmetry;
       uniform float u_craterWeight;
 
       ${GLSL_NOISE_LIB}
@@ -2212,8 +2222,33 @@
           fbm(q + vec3(4.1, 6.4, 7.9), 4)
         );
 
-        float baseContinent = fbm(q + 0.42 * warp, 7);
-        float fineDetail = fbm(sp * (u_continentScale * 5.5) + u_seedB, 5) * 0.14;
+        // At 0.00 Earthiness: exact original uniform multi-octave continent noise
+        float uniformContinent = fbm(q + 0.42 * warp, 7);
+
+        // At high Earthiness: low-degree spherical harmonic plates & super-ocean basins
+        // producing 2-4 large cohesive continents and broad uninterrupted oceans
+        float plateFreq = 0.48 + 0.21 * u_continentScale;
+        vec3 plateWarp = vec3(
+          fbm(sp * 0.95 + u_seedA * 0.31 + vec3(2.4, 7.1, 1.3), 3),
+          fbm(sp * 0.95 + u_seedB * 0.29 + vec3(6.8, 1.9, 4.7), 3),
+          fbm(sp * 0.95 + u_seedA * 0.23 + vec3(3.5, 5.3, 8.2), 3)
+        );
+
+        float superOceanDipole = snoise(sp * 0.50 + plateWarp * 0.24 + u_seedA * 0.17);
+        float majorCratons = fbm(sp * plateFreq + plateWarp * 0.52 + u_seedB * 0.27, 4);
+        float regionalRifts = snoise(sp * (plateFreq * 1.9) + plateWarp * 0.65 - u_seedA * 0.43) * 0.20;
+
+        float macroField = superOceanDipole * 0.45 + majorCratons * 0.86 + regionalRifts;
+        float cratonCore = clamp(macroField * 1.38, -0.98, 0.98);
+
+        // Keep deep ocean basins broad and clear of noisy speckle, while retaining
+        // detailed fractal coastlines, peninsulas, bays, and shelf islands near land
+        float coastalMask = smoothstep(-0.38, 0.16, cratonCore);
+        float earthContinent = cratonCore * 0.84 + uniformContinent * mix(0.08, 0.32, coastalMask);
+
+        float baseContinent = mix(uniformContinent, earthContinent, u_continentAsymmetry);
+        float rawFine = fbm(sp * (u_continentScale * 5.5) + u_seedB, 5) * 0.14;
+        float fineDetail = rawFine * mix(1.0, mix(0.32, 1.0, coastalMask), u_continentAsymmetry);
         float ridge = ridgedFbm(sp * (u_continentScale * 3.1) + u_seedB * 0.7 + warp * 0.25, 6);
 
         float craters = 0.0;
@@ -3154,7 +3189,7 @@
       let targetH = Math.floor(targetW / 2);
       const craterW = computeCraterWeight();
 
-      const key = `${state.seed}|${targetW}x${targetH}|${state.continentScale.toFixed(3)}|${craterW.toFixed(3)}`;
+      const key = `${state.seed}|${targetW}x${targetH}|${state.continentScale.toFixed(3)}|${state.continentAsymmetry.toFixed(3)}|${craterW.toFixed(3)}`;
       if (masterCacheKey === key && masterTex && masterTexW === targetW && masterTexH === targetH) {
         return { w: masterTexW, h: masterTexH, rebaked: false };
       }
@@ -3207,6 +3242,7 @@
       gl.uniform3fv(gl.getUniformLocation(bakeProgram, "u_seedA"), seedOffsets.seedA);
       gl.uniform3fv(gl.getUniformLocation(bakeProgram, "u_seedB"), seedOffsets.seedB);
       gl.uniform1f(gl.getUniformLocation(bakeProgram, "u_continentScale"), state.continentScale);
+      gl.uniform1f(gl.getUniformLocation(bakeProgram, "u_continentAsymmetry"), state.continentAsymmetry);
       gl.uniform1f(gl.getUniformLocation(bakeProgram, "u_craterWeight"), craterW);
 
       const bakeTile = 2048;
@@ -3220,7 +3256,7 @@
       }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      masterCacheKey = `${state.seed}|${targetW}x${targetH}|${state.continentScale.toFixed(3)}|${craterW.toFixed(3)}`;
+      masterCacheKey = `${state.seed}|${targetW}x${targetH}|${state.continentScale.toFixed(3)}|${state.continentAsymmetry.toFixed(3)}|${craterW.toFixed(3)}`;
       return { w: targetW, h: targetH, rebaked: true };
     }
 
@@ -3372,9 +3408,14 @@
           }
 
           const sc = state.continentScale * 2.2;
-          const hBase = 0.52 * vnoise3(px * sc, py * sc, pz * sc) +
-                        0.28 * vnoise3(px * sc * 2.3, py * sc * 2.3, pz * sc * 2.3) +
-                        0.20 * vnoise3(px * sc * 5.1, py * sc * 5.1, pz * sc * 5.1);
+          const hUniform = 0.52 * vnoise3(px * sc, py * sc, pz * sc) +
+                           0.28 * vnoise3(px * sc * 2.3, py * sc * 2.3, pz * sc * 2.3) +
+                           0.20 * vnoise3(px * sc * 5.1, py * sc * 5.1, pz * sc * 5.1);
+          const pFreq = 0.55 + 0.22 * state.continentScale;
+          const hMacro = 0.45 * vnoise3(px * 0.55 + 3.1, py * 0.55 - 1.7, pz * 0.55 + 2.4) +
+                         0.55 * vnoise3(px * pFreq - 2.2, py * pFreq + 4.1, pz * pFreq - 1.3);
+          const hEarth = Math.max(0, Math.min(1, (hMacro - 0.5) * 1.45 + 0.5)) * 0.82 + hUniform * 0.18;
+          const hBase = hUniform * (1 - state.continentAsymmetry) + hEarth * state.continentAsymmetry;
 
           if (proj === 3) {
             const g = Math.max(0, Math.min(255, Math.round(hBase * 255)));
@@ -3784,6 +3825,9 @@
       document.getElementById("rngContinent").value = state.continentScale;
       document.getElementById("valContinent").textContent = state.continentScale.toFixed(2);
 
+      document.getElementById("rngContinentAsym").value = state.continentAsymmetry;
+      document.getElementById("valContinentAsym").textContent = state.continentAsymmetry.toFixed(2);
+
       document.getElementById("rngIceCap").value = state.iceCap;
       document.getElementById("valIceCap").textContent = state.iceCap.toFixed(2);
 
@@ -3912,6 +3956,7 @@
           biomeRealism: state.biomeRealism,
           terrainRoughness: state.terrainRoughness,
           continentScale: state.continentScale,
+          continentAsymmetry: state.continentAsymmetry,
           iceCap: state.iceCap,
           cloudDensity: state.cloudDensity,
           cloudSwirl: state.cloudSwirl,
@@ -4137,6 +4182,13 @@
       document.getElementById("rngContinent").addEventListener("input", (e) => {
         state.continentScale = Number(e.target.value);
         document.getElementById("valContinent").textContent = state.continentScale.toFixed(2);
+        invalidateMasterHeightmap();
+        scheduleRender(35);
+      });
+
+      document.getElementById("rngContinentAsym").addEventListener("input", (e) => {
+        state.continentAsymmetry = Number(e.target.value);
+        document.getElementById("valContinentAsym").textContent = state.continentAsymmetry.toFixed(2);
         invalidateMasterHeightmap();
         scheduleRender(35);
       });
