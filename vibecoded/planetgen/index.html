@@ -787,6 +787,18 @@
       background-position: 0 0, 0 10px, 10px -10px, -10px 0;
     }
 
+    /* Dark-space checkerboard backdrop for Space Sphere transparency preview */
+    #planetCanvas.transparent-space-preview {
+      background-color: #090d16;
+      background-image:
+        linear-gradient(45deg, #141c2e 25%, transparent 25%),
+        linear-gradient(-45deg, #141c2e 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #141c2e 75%),
+        linear-gradient(-45deg, transparent 75%, #141c2e 75%);
+      background-size: 22px 22px;
+      background-position: 0 0, 0 11px, 11px -11px, -11px 0;
+    }
+
     .viewport-bottombar {
       flex: 0 0 auto;
       padding: 7px 14px;
@@ -942,6 +954,13 @@
                 <option value="8192" selected>8192 × 4096 (8K × 4K Ultra Master)</option>
                 <option value="4096">4096 × 2048 (4K × 2K Fast Master)</option>
               </select>
+            </div>
+
+            <!-- Space Sphere Sub-Controls -->
+            <div class="sub-settings-box" id="sphereOptions">
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkSphereTransparent" checked /><span>Transparent Space Background (Alpha PNG)</span></label>
+              </div>
             </div>
 
             <!-- Equal-Area Projection Sub-Controls -->
@@ -1582,6 +1601,7 @@
 
       // Projection & Master Heightmap settings
       projection: 0,         // 0=Space Sphere, 1=Equal-Area, 2=Traveller Hex, 3=Raw Heightmap
+      sphereTransparentBg: true,
       masterWidth: 8192,     // 8192 (8Kx4K) or 4096 (4Kx2K)
       cylType: 0,            // 0=Lambert (pi:1), 1=Behrmann/2:1 Equal-Area, 2=Equirectangular
       mapHillshade: true,
@@ -2311,6 +2331,7 @@
 
       uniform int u_cityLights;
       uniform int u_starfield;
+      uniform int u_sphereTransparentBg;
 
       // Cylindrical & Icosahedral Projection Options
       uniform int u_cylType;
@@ -2759,7 +2780,22 @@
         return true;
       }
 
-      // Evaluate a single supersampled sub-pixel returning linear premultiplied RGBA
+      // Converts space background / outer atmospheric glow to normalized linear RGB + perceptual alpha
+      // when transparent Space Sphere mode is enabled, preserving exact halo intensity without dark fringes.
+      vec4 formatSpaceBgOrHalo(vec3 linearGlow) {
+        if (u_sphereTransparentBg == 0) {
+          return vec4(max(linearGlow, vec3(0.0)), 1.0);
+        }
+        vec3 clamped = clamp(linearGlow, 0.0, 1.0);
+        float maxLin = max(clamped.r, max(clamped.g, clamped.b));
+        if (maxLin <= 0.00005) {
+          return vec4(0.0, 0.0, 0.0, 0.0);
+        }
+        float alpha = pow(maxLin, 1.0 / 2.2);
+        return vec4(clamped / maxLin, alpha);
+      }
+
+      // Evaluate a single supersampled sub-pixel returning linear RGB and target alpha
       vec4 renderSubSample(vec2 fragPx) {
         vec2 uv = fragPx / u_resolution;
 
@@ -2930,9 +2966,9 @@
             vec3 limbDir = normalize(vec3(ndc / r, 0.12));
             float sunLimb = smoothstep(-0.32, 0.68, dot(limbDir, sunDir));
             vec3 halo = u_atmoColor * falloff * (0.12 + 0.95 * sunLimb) * u_atmoGlow * u_sunIntensity;
-            return vec4(spaceBg + halo, 1.0);
+            return formatSpaceBgOrHalo(spaceBg + halo);
           }
-          return vec4(spaceBg, 1.0);
+          return formatSpaceBgOrHalo(spaceBg);
         }
 
         // Ray-sphere intersection on unit sphere
@@ -2946,7 +2982,7 @@
         if (u_sizeCode == 0) {
           float lump = fbm(sp * 2.4 + u_seedA, 4) * 0.18;
           if (dot(pDisk, pDisk) > (0.86 + lump) * (0.86 + lump)) {
-            return vec4(spaceBg, 1.0);
+            return formatSpaceBgOrHalo(spaceBg);
           }
         }
 
@@ -3065,18 +3101,17 @@
         for (int i = 0; i < 16; i++) {
           if (i >= totalSamples) break;
           vec4 s = renderSubSample(baseFrag + getSsaaOffset(u_ssaa, i));
-          // Accumulate premultiplied linear color so transparent edges anti-alias cleanly
-          accum += vec4(s.rgb * s.a, s.a);
+          vec3 sSrgb = pow(clamp(s.rgb, 0.0, 1.0), vec3(1.0 / 2.2));
+          // Accumulate premultiplied sRGB so transparent edges and atmospheric halos blend seamlessly
+          accum += vec4(sSrgb * s.a, s.a);
         }
         accum /= float(totalSamples);
 
         if (accum.a <= 0.0001) {
           gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
         } else {
-          // Un-premultiply linear RGB, apply sRGB gamma 1/2.2, output non-premultiplied RGBA
-          vec3 unpremult = accum.rgb / accum.a;
-          vec3 srgb = pow(clamp(unpremult, 0.0, 1.0), vec3(1.0 / 2.2));
-          gl_FragColor = vec4(srgb, clamp(accum.a, 0.0, 1.0));
+          vec3 unpremultSrgb = clamp(accum.rgb / accum.a, 0.0, 1.0);
+          gl_FragColor = vec4(unpremultSrgb, clamp(accum.a, 0.0, 1.0));
         }
       }
     `;
@@ -3341,9 +3376,10 @@
       const ctx = targetCanvas.getContext("2d");
       const proj = projOverride !== undefined ? projOverride : state.projection;
       const isTransparentIcosa = proj === 2 && state.icosaTheme === 2;
+      const isTransparentSphere = proj === 0 && state.sphereTransparentBg;
 
       ctx.clearRect(0, 0, W, H);
-      if (!isTransparentIcosa) {
+      if (!isTransparentIcosa && !isTransparentSphere) {
         ctx.fillStyle = "#000000";
         ctx.fillRect(0, 0, W, H);
       }
@@ -3392,7 +3428,7 @@
             const ny = (0.5 * H - y) / (0.5 * minSide * 0.82);
             const r2 = nx * nx + ny * ny;
             if (r2 > 1) {
-              data[idx + 3] = 255;
+              data[idx + 3] = isTransparentSphere ? 0 : 255;
               continue;
             }
             pz = Math.sqrt(1 - r2);
@@ -3484,8 +3520,10 @@
       if (targetCanvas.height !== H) targetCanvas.height = H;
 
       if (targetCanvas.id === "planetCanvas") {
-        const isTransparentSheet = projMode === 2 && state.icosaTheme === 2;
-        targetCanvas.classList.toggle("transparent-preview", isTransparentSheet);
+        const isTransparentIcosa = projMode === 2 && state.icosaTheme === 2;
+        const isTransparentSphere = projMode === 0 && state.sphereTransparentBg;
+        targetCanvas.classList.toggle("transparent-preview", isTransparentIcosa);
+        targetCanvas.classList.toggle("transparent-space-preview", isTransparentSphere);
         fitPreviewCanvasToStage();
       }
 
@@ -3538,6 +3576,7 @@
 
       gl.uniform1i(gl.getUniformLocation(viewProgram, "u_cityLights"), state.cityLights ? 1 : 0);
       gl.uniform1i(gl.getUniformLocation(viewProgram, "u_starfield"), state.starfield ? 1 : 0);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_sphereTransparentBg"), state.sphereTransparentBg ? 1 : 0);
 
       gl.uniform1i(gl.getUniformLocation(viewProgram, "u_cylType"), state.cylType);
       gl.uniform1i(gl.getUniformLocation(viewProgram, "u_mapHillshade"), state.mapHillshade ? 1 : 0);
@@ -3779,6 +3818,7 @@
       document.querySelectorAll(".mode-btn").forEach((btn) => {
         btn.classList.toggle("active", Number(btn.dataset.proj) === state.projection);
       });
+      document.getElementById("sphereOptions").style.display = state.projection === 0 ? "flex" : "none";
       document.getElementById("equalAreaOptions").style.display = state.projection === 1 ? "flex" : "none";
       document.getElementById("icosaOptions").style.display = state.projection === 2 ? "flex" : "none";
     }
@@ -3804,6 +3844,7 @@
       document.getElementById("chkAutoRemarks").checked = state.autoRemarks;
 
       document.getElementById("masterResSelect").value = String(state.masterWidth);
+      document.getElementById("chkSphereTransparent").checked = state.sphereTransparentBg;
       document.getElementById("cylTypeSelect").value = String(state.cylType);
       document.getElementById("chkMapHillshade").checked = state.mapHillshade;
       document.getElementById("chkMapClouds").checked = state.mapClouds;
@@ -3953,6 +3994,7 @@
         zone: state.zone,
         pbg: { ...state.pbg },
         climatologyAndSurface: {
+          sphereTransparentBg: state.sphereTransparentBg,
           biomeRealism: state.biomeRealism,
           terrainRoughness: state.terrainRoughness,
           continentScale: state.continentScale,
@@ -4058,6 +4100,11 @@
       document.getElementById("masterResSelect").addEventListener("change", (e) => {
         state.masterWidth = Number(e.target.value);
         invalidateMasterHeightmap();
+        scheduleRender(15);
+      });
+
+      document.getElementById("chkSphereTransparent").addEventListener("change", (e) => {
+        state.sphereTransparentBg = e.target.checked;
         scheduleRender(15);
       });
 
