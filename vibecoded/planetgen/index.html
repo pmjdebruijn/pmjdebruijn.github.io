@@ -438,6 +438,10 @@
       color: #93c5fd;
     }
 
+    .mode-grid > .mode-btn:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+
     /* Sliders */
     .slider-block {
       display: flex;
@@ -946,6 +950,10 @@
                 <span>🏔️ 8K×4K Heightmap</span>
                 <span class="sub">16-Bit Elevation Gray</span>
               </button>
+              <button class="mode-btn" data-proj="4">
+                <span>🖋️ Simplified Atlas</span>
+                <span class="sub">Classic RPG Ink Map</span>
+              </button>
             </div>
 
             <div class="field">
@@ -1022,6 +1030,47 @@
               </div>
               <div class="toggle-row">
                 <label class="toggle-label"><input type="checkbox" id="chkIcosaHeader" checked /><span>Show UWP Survey Title Banner</span></label>
+              </div>
+            </div>
+
+            <!-- Simplified RPG Atlas Sub-Controls -->
+            <div class="sub-settings-box" id="atlasOptions" style="display:none;">
+              <div class="slider-block">
+                <div class="slider-head">
+                  <span class="lbl">Coastline Simplification</span>
+                  <span class="val" id="valAtlasSmooth">0.58</span>
+                </div>
+                <input type="range" id="rngAtlasSmooth" min="0" max="1" step="0.02" value="0.58" />
+              </div>
+
+              <div class="slider-block">
+                <div class="slider-head">
+                  <span class="lbl">Coastline Ink Weight</span>
+                  <span class="val" id="valAtlasLine">1.85 px</span>
+                </div>
+                <input type="range" id="rngAtlasLine" min="0.8" max="3.5" step="0.05" value="1.85" />
+              </div>
+
+              <div class="field">
+                <label>Ocean Ink Fill Color</label>
+                <div class="row-inline">
+                  <input type="color" id="atlasOceanColor" value="#009bd6" style="width:38px;height:32px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--bg-input);cursor:pointer;flex:0 0 38px;" />
+                  <button class="btn btn-sm" id="btnAtlasCyan" type="button">Classic Cyan</button>
+                  <button class="btn btn-sm" id="btnAtlasBw" type="button">B&amp;W Print</button>
+                </div>
+              </div>
+
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkAtlasMountains" checked /><span>Flat Grey Mountain Ranges</span></label>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkAtlasBadlands" checked /><span>Crosshatched Mesas &amp; Badlands</span></label>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkAtlasIce" checked /><span>Polar Ice Caps &amp; Dashed Pack Ice</span></label>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle-label"><input type="checkbox" id="chkAtlasLabels" checked /><span>Auto-Generate Gazetteer Map Labels</span></label>
               </div>
             </div>
           </div>
@@ -1600,7 +1649,7 @@
       pbg: { popMult: 7, belts: 0, gasGiants: 2 },
 
       // Projection & Master Heightmap settings
-      projection: 0,         // 0=Space Sphere, 1=Equal-Area, 2=Traveller Hex, 3=Raw Heightmap
+      projection: 0,         // 0=Space Sphere, 1=Equal-Area, 2=Traveller Hex, 3=Raw Heightmap, 4=Simplified Atlas
       sphereTransparentBg: true,
       masterWidth: 8192,     // 8192 (8Kx4K) or 4096 (4Kx2K)
       cylType: 0,            // 0=Lambert (pi:1), 1=Behrmann/2:1 Equal-Area, 2=Equirectangular
@@ -1614,6 +1663,15 @@
       icosaHexLines: true,
       icosaHillshade: true,
       icosaHeader: true,
+
+      // Simplified RPG Atlas settings
+      atlasSmooth: 0.58,
+      atlasLineWidth: 1.85,
+      atlasOceanHex: "#009bd6",
+      atlasMountains: true,
+      atlasBadlands: true,
+      atlasIceCaps: true,
+      atlasLabels: true,
 
       // Surface, Climatology & Atmosphere
       biomeRealism: 85,      // -100 (Anti-realistic) .. 0 (Mixed) .. +100 (Very realistic)
@@ -2345,6 +2403,14 @@
       uniform int u_icosaHexLines;
       uniform int u_icosaHillshade;
 
+      // Simplified RPG Atlas Options
+      uniform float u_atlasSmooth;
+      uniform float u_atlasLineWidth;
+      uniform vec3 u_atlasOceanCol;
+      uniform int u_atlasMountains;
+      uniform int u_atlasBadlands;
+      uniform int u_atlasIceCaps;
+
       // Lighting
       uniform vec3 u_sunDir;
       uniform vec3 u_starColor;
@@ -2402,6 +2468,45 @@
         vec2 rm1 = mix(s01.ba, s11.ba, f.x);
         vec2 rm = mix(rm0, rm1, f.y);
         return vec3(h, rm.x, rm.y); // x = hBase, y = ridge, z = moisture
+      }
+
+      // Multi-ring spherical smoothing kernel for Simplified RPG Atlas coastlines & mountain silhouettes
+      vec2 sampleAtlasSmoothed(vec3 sp) {
+        vec3 upVec = normalize(sp);
+        vec3 refAxis = abs(upVec.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 east = normalize(cross(refAxis, upVec));
+        vec3 north = cross(upVec, east);
+
+        float r1 = mix(0.0018, 0.017, u_atlasSmooth);
+        float r2 = r1 * 2.15;
+
+        vec3 c0 = sampleMasterBilinear(upVec);
+        vec2 acc = c0.xy * 0.28;
+        float wSum = 0.28;
+
+        // 6-tap inner ring
+        for (int i = 0; i < 6; i++) {
+          float ang = float(i) * (PI / 3.0);
+          vec3 dir = normalize(upVec + (east * cos(ang) + north * sin(ang)) * r1);
+          acc += sampleMasterBilinear(dir).xy * 0.08;
+          wSum += 0.08;
+        }
+        // 6-tap outer ring
+        for (int i = 0; i < 6; i++) {
+          float ang = (float(i) + 0.5) * (PI / 3.0);
+          vec3 dir = normalize(upVec + (east * cos(ang) + north * sin(ang)) * r2);
+          acc += sampleMasterBilinear(dir).xy * 0.04;
+          wSum += 0.04;
+        }
+        return acc / wSum;
+      }
+
+      vec3 atlasUvToSphere(vec2 uv) {
+        float lon = (uv.x - 0.5) * 2.0 * PI + u_spinRad;
+        // Gentle cylindrical latitude mapping (blends equal-area & equirectangular like classic RPG world sheets)
+        float lat = (uv.y - 0.5) * PI;
+        float cl = cos(lat);
+        return vec3(cl * sin(lon), sin(lat), cl * cos(lon));
       }
 
       // Anchors terrain relief strictly at u_seaLevel so coastlines NEVER shift!
@@ -2811,6 +2916,130 @@
           // Encode in linear so after gamma 1/2.2 at end of main() it outputs linear greyscale!
           vec3 linGray = vec3(pow(h01, 2.2));
           return vec4(linGray, 1.0);
+        }
+
+        // ---------------------------------------------------------------------
+        // MODE 4: SIMPLIFIED CLASSIC RPG ATLAS MAP (INKED COASTS, FLAT CYAN/WHITE)
+        // ---------------------------------------------------------------------
+        if (u_projection == 4) {
+          vec3 spC = atlasUvToSphere(uv);
+          vec2 smC = sampleAtlasSmoothed(spC);
+          float hC = smC.x;
+          float ridgeC = smC.y;
+
+          bool hasWater = u_hydroNorm > 0.005;
+          bool isLandC = !hasWater || (hC > u_seaLevel);
+
+          // Screen-space neighborhood sampling for uniform-width black ink coastlines
+          float linePx = u_atlasLineWidth * max(1.0, min(u_resolution.x, u_resolution.y) / 1150.0);
+          vec2 stepUv = vec2(linePx / max(1.0, u_resolution.x), linePx / max(1.0, u_resolution.y)) * 0.72;
+
+          float landVotes = isLandC ? 1.0 : 0.0;
+          float minNeighborH = hC;
+          float maxNeighborH = hC;
+
+          for (int i = 0; i < 8; i++) {
+            float ang = float(i) * (PI * 0.25);
+            vec2 nUv = vec2( fract(uv.x + cos(ang) * stepUv.x), clamp(uv.y + sin(ang) * stepUv.y, 0.001, 0.999) );
+            float nh = sampleAtlasSmoothed(atlasUvToSphere(nUv)).x;
+            minNeighborH = min(minNeighborH, nh);
+            maxNeighborH = max(maxNeighborH, nh);
+            if (!hasWater || nh > u_seaLevel) landVotes += 1.0;
+          }
+
+          float coastEdge = 0.0;
+          if (hasWater && minNeighborH <= u_seaLevel && maxNeighborH > u_seaLevel) {
+            float span = max(0.0015, maxNeighborH - minNeighborH);
+            float distNorm = abs(hC - u_seaLevel) / (span * 0.55);
+            coastEdge = 1.0 - smoothstep(0.55, 1.15, distNorm);
+          }
+
+          // Colors in linear space
+          vec3 paperWhite = vec3(1.0);
+          vec3 inkBlack = vec3(0.004, 0.005, 0.007);
+          vec3 mtnGrey = pow(vec3(0.815, 0.832, 0.810), vec3(2.2));
+
+          vec3 col = isLandC ? paperWhite : u_atlasOceanCol;
+
+          // Flat Grey Mountain Ranges inside continents
+          if (isLandC && u_atlasMountains == 1 && u_roughness > 0.05) {
+            float landSpan = max(0.05, 1.0 - u_seaLevel);
+            float landT = clamp((hC - u_seaLevel) / landSpan, 0.0, 1.0);
+            float coastBuffer = smoothstep(0.016, 0.048, hC - u_seaLevel);
+            float rangeChain = snoise(spC * 4.2 + u_seedA * 0.4) * 0.14;
+            float mtnScore = (ridgeC * 0.72 + landT * 0.52 + rangeChain) * coastBuffer;
+            float mtnThresh = mix(0.76, 0.47, clamp(u_roughness * 0.55, 0.0, 1.0));
+            float mtnMask = smoothstep(mtnThresh - 0.012, mtnThresh + 0.012, mtnScore);
+            col = mix(col, mtnGrey, mtnMask);
+          }
+
+          // Crosshatched Mesas & Badlands regions (with hand-drawn organic crosshatch grid)
+          if (isLandC && u_atlasBadlands == 1) {
+            float mesaWarp = snoise(spC * 5.8 + u_seedA * 0.35) * 0.22;
+            float mesaField = snoise(spC * 2.25 + u_seedB * 0.42 + vec3(mesaWarp));
+            float inlandOk = smoothstep(0.002, 0.014, hC - u_seaLevel);
+            float mesaMask = smoothstep(0.555, 0.575, mesaField) * inlandOk;
+
+            if (mesaMask > 0.01) {
+              float cellScale = max(1.0, min(u_resolution.x, u_resolution.y) / 1100.0);
+              vec2 pGrid = fragPx / (8.8 * cellScale);
+              vec2 wobble = vec2(
+                snoise(vec3(pGrid * 0.42, 2.7)),
+                snoise(vec3(pGrid * 0.42, 8.3))
+              ) * 0.42;
+              vec2 wp = pGrid + wobble;
+
+              float g1 = abs(fract(wp.x * 0.92 + wp.y * 0.46) - 0.5);
+              float g2 = abs(fract(wp.x * 0.38 - wp.y * 0.96) - 0.5);
+              float hatchW = 0.072;
+              float hatchLine = max(
+                1.0 - smoothstep(hatchW * 0.55, hatchW * 1.35, g1),
+                1.0 - smoothstep(hatchW * 0.55, hatchW * 1.35, g2)
+              );
+              // Thin boundary around the crosshatched zone
+              float mesaBorder = smoothstep(0.548, 0.560, mesaField) * (1.0 - smoothstep(0.568, 0.582, mesaField));
+              float mesaInk = clamp(hatchLine * 0.88 * mesaMask + mesaBorder * 0.85, 0.0, 1.0);
+              col = mix(col, inkBlack, mesaInk);
+            }
+          }
+
+          // Apply solid black coastline outline before polar ice sheets override polar margins
+          col = mix(col, inkBlack, coastEdge);
+
+          // Polar Ice Caps (solid white polar sheets + solid black edge + dashed pack-ice lobes)
+          if (u_atlasIceCaps == 1 && u_iceCap > 0.015 && u_atmoCode != 11 && u_atmoCode != 12) {
+            float lon = (uv.x - 0.5) * 2.0 * PI + u_spinRad;
+            float absY = abs(uv.y * 2.0 - 1.0);
+            float hemi = uv.y >= 0.5 ? 1.0 : -1.0;
+
+            float wave1 = snoise(vec3(cos(lon) * 2.1, sin(lon) * 2.1, hemi * 3.7) + u_seedA * 0.22) * 0.046;
+            float wave2 = snoise(vec3(cos(lon) * 5.4, sin(lon) * 5.4, hemi * 7.1) + u_seedB * 0.18) * 0.018;
+            float iceLat = mix(0.99, 0.72, clamp(u_iceCap * 1.35, 0.0, 1.0)) + wave1 + wave2;
+
+            float iceDelta = absY - iceLat;
+            float iceFill = smoothstep(-0.0025, 0.0025, iceDelta);
+            col = mix(col, paperWhite, iceFill);
+
+            // Solid black outline along polar ice cap edge
+            float yLineThick = (linePx / max(1.0, u_resolution.y)) * 1.85;
+            float iceBorder = 1.0 - smoothstep(yLineThick * 0.45, yLineThick * 1.15, abs(iceDelta));
+            col = mix(col, inkBlack, iceBorder);
+
+            // Dashed pack-ice / shelf-ice extensions equatorward of main ice sheet
+            float lobeNoise = snoise(vec3(cos(lon) * 1.65, sin(lon) * 1.65, hemi * 11.4) + u_seedB * 0.37);
+            float packLobe = max(0.0, lobeNoise * 0.11 + 0.015);
+            if (packLobe > 0.022 && iceDelta < 0.0) {
+              float packDelta = absY - (iceLat - packLobe);
+              float packLine = 1.0 - smoothstep(yLineThick * 0.42, yLineThick * 1.05, abs(packDelta));
+              if (packLine > 0.01) {
+                float dashFreq = max(48.0, u_resolution.x / (22.0 * max(1.0, linePx * 0.7)));
+                float dashMask = smoothstep(0.36, 0.44, fract(uv.x * dashFreq));
+                col = mix(col, inkBlack, packLine * dashMask);
+              }
+            }
+          }
+
+          return vec4(clamp(col, 0.0, 1.0), 1.0);
         }
 
         // ---------------------------------------------------------------------
@@ -3368,6 +3597,463 @@
     }
 
     /* =========================================================================
+       7B. SIMPLIFIED CLASSIC RPG ATLAS FRAME & GAZETTEER LABEL GENERATOR
+       ========================================================================= */
+    const ATLAS_CONTINENT_NAMES = [
+      "HUXLEY", "MAXWELL", "DARWIN", "FARADAY", "KELVIN", "HALLEY",
+      "KEPLER", "CASSINI", "HUYGENS", "LYELL", "WALLACE", "TESLA",
+      "MERCATOR", "LAPLACE", "CORIOLIS", "WEGENER", "VERNADSKY", "TYCHO",
+      "NEWTON", "CURIE", "FERMI", "HUBBLE", "CHANDRA", "GALILEO"
+    ];
+
+    const ATLAS_RANGE_NAMES = [
+      "Bulldog Range", "Ironspine Range", "Sentinel Range", "Palisade Range",
+      "Greyback Range", "Serrated Range", "Anvil Range", "Highmarch Range",
+      "Stormwall Range", "Bastion Range", "Divide Range", "Trident Range",
+      "Watchtower Range", "Cinder Range"
+    ];
+
+    const ATLAS_SEA_NAMES = [
+      "The Barrier Seas", "The Narrows", "Sundered Sea", "Meridian Sea",
+      "The Inner Reach", "Tempest Sea", "Driftwater Sea", "Coriolis Strait"
+    ];
+
+    const ATLAS_MESA_NAMES = [
+      "The Mesas", "The Badlands", "The Scablands", "Broken Table", "The Karst"
+    ];
+
+    const ATLAS_PENINSULA_SUFFIXES = [
+      "Panhandle", "Peninsula", "Reach", "Promontory", "Point"
+    ];
+
+    function drawSpacedText(ctx, text, x, y, angleRad, trackingPx, fillStyle, strokeStyle, strokeWidth) {
+      const chars = Array.from(text);
+      if (!chars.length) return;
+      ctx.save();
+      ctx.translate(x, y);
+      if (angleRad) ctx.rotate(angleRad);
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+
+      let totalW = 0;
+      const widths = chars.map((ch) => {
+        const w = ctx.measureText(ch).width;
+        totalW += w;
+        return w;
+      });
+      totalW += trackingPx * Math.max(0, chars.length - 1);
+
+      let curX = -totalW * 0.5;
+      for (let i = 0; i < chars.length; i++) {
+        if (strokeStyle && strokeWidth > 0) {
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = strokeWidth;
+          ctx.lineJoin = "round";
+          ctx.strokeText(chars[i], curX, 0);
+        }
+        ctx.fillStyle = fillStyle;
+        ctx.fillText(chars[i], curX, 0);
+        curX += widths[i] + trackingPx;
+      }
+      ctx.restore();
+    }
+
+    function drawSimplifiedAtlasOverlays(ctx, W, H) {
+      // 1. Analyse rendered map on a fast 240x120 coarse grid before drawing border frame
+      if (state.atlasLabels) {
+        const GW = 240;
+        const GH = 120;
+        const gCanvas = document.createElement("canvas");
+        gCanvas.width = GW;
+        gCanvas.height = GH;
+        const gCtx = gCanvas.getContext("2d");
+        gCtx.drawImage(ctx.canvas, 0, 0, GW, GH);
+        const px = gCtx.getImageData(0, 0, GW, GH).data;
+
+        const ocNorm = hexToRgbNorm(state.atlasOceanHex);
+        const ocR = ocNorm[0] * 255, ocG = ocNorm[1] * 255, ocB = ocNorm[2] * 255;
+        const isBwOcean = Math.abs(ocR - ocB) < 18 && Math.abs(ocG - ocB) < 18 && ocR > 225;
+
+        // Cell classes: 0=ocean, 1=plain land, 2=mountain grey, 3=crosshatch/ink, 4=polar ice
+        const cellType = new Uint8Array(GW * GH);
+        for (let i = 0; i < GW * GH; i++) {
+          const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+          const dOcean = Math.hypot(r - ocR, g - ocG, b - ocB);
+          if (!isBwOcean && dOcean < 68) {
+            cellType[i] = 0;
+          } else {
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (lum >= 196 && lum <= 228 && Math.abs(r - b) < 22) {
+              cellType[i] = 2; // Flat grey mountain range
+            } else if (lum < 196) {
+              cellType[i] = 3; // Crosshatched mesas or coastline stroke
+            } else {
+              cellType[i] = 1; // White land (or polar ice)
+            }
+          }
+        }
+
+        // Flood-fill Polar Ice connected to top (gy=0) or bottom (gy=GH-1) rows
+        if (state.atlasIceCaps && state.iceCap > 0.015) {
+          const q = [];
+          for (let gx = 0; gx < GW; gx++) {
+            const topIdx = gx;
+            const botIdx = (GH - 1) * GW + gx;
+            if (cellType[topIdx] === 1) { cellType[topIdx] = 4; q.push(topIdx); }
+            if (cellType[botIdx] === 1) { cellType[botIdx] = 4; q.push(botIdx); }
+          }
+          const maxPolarRow = Math.floor(GH * 0.24);
+          let head = 0;
+          while (head < q.length) {
+            const curr = q[head++];
+            const cx = curr % GW, cy = (curr / GW) | 0;
+            const nbrs = [
+              cy > 0 ? curr - GW : -1,
+              cy < GH - 1 ? curr + GW : -1,
+              cx > 0 ? curr - 1 : -1,
+              cx < GW - 1 ? curr + 1 : -1
+            ];
+            for (let k = 0; k < 4; k++) {
+              const ni = nbrs[k];
+              if (ni >= 0 && cellType[ni] === 1) {
+                const ny = (ni / GW) | 0;
+                if (ny <= maxPolarRow || ny >= GH - 1 - maxPolarRow) {
+                  cellType[ni] = 4;
+                  q.push(ni);
+                }
+              }
+            }
+          }
+        }
+
+        const isLandCell = (t) => t === 1 || t === 2 || t === 3;
+
+        // BFS interior distance transform for land & ocean
+        const landDist = new Int16Array(GW * GH);
+        const oceanDist = new Int16Array(GW * GH);
+        const bfsL = [];
+        const bfsO = [];
+
+        for (let gy = 0; gy < GH; gy++) {
+          for (let gx = 0; gx < GW; gx++) {
+            const idx = gy * GW + gx;
+            const land = isLandCell(cellType[idx]);
+            const ocean = cellType[idx] === 0;
+            const onEdge = gx === 0 || gx === GW - 1 || gy === 0 || gy === GH - 1;
+
+            if (land) {
+              const nearNonLand = onEdge ||
+                !isLandCell(cellType[idx - 1]) || !isLandCell(cellType[idx + 1]) ||
+                !isLandCell(cellType[idx - GW]) || !isLandCell(cellType[idx + GW]);
+              if (nearNonLand) { landDist[idx] = 1; bfsL.push(idx); }
+              else landDist[idx] = -1;
+            }
+            if (ocean) {
+              const nearNonOcean = onEdge ||
+                cellType[idx - 1] !== 0 || cellType[idx + 1] !== 0 ||
+                cellType[idx - GW] !== 0 || cellType[idx + GW] !== 0;
+              if (nearNonOcean) { oceanDist[idx] = 1; bfsO.push(idx); }
+              else oceanDist[idx] = -1;
+            }
+          }
+        }
+
+        const runBfs = (queue, distArr) => {
+          let h = 0;
+          while (h < queue.length) {
+            const c = queue[h++];
+            const cx = c % GW, cy = (c / GW) | 0;
+            const nd = distArr[c] + 1;
+            if (cx > 0 && distArr[c - 1] === -1) { distArr[c - 1] = nd; queue.push(c - 1); }
+            if (cx < GW - 1 && distArr[c + 1] === -1) { distArr[c + 1] = nd; queue.push(c + 1); }
+            if (cy > 0 && distArr[c - GW] === -1) { distArr[c - GW] = nd; queue.push(c - GW); }
+            if (cy < GH - 1 && distArr[c + GW] === -1) { distArr[c + GW] = nd; queue.push(c + GW); }
+          }
+        };
+        runBfs(bfsL, landDist);
+        runBfs(bfsO, oceanDist);
+
+        // Extract connected components helper
+        const findComponents = (predicate, distArr) => {
+          const visited = new Uint8Array(GW * GH);
+          const comps = [];
+          for (let i = 0; i < GW * GH; i++) {
+            if (visited[i] || !predicate(i)) continue;
+            const cells = [i];
+            visited[i] = 1;
+            let h = 0;
+            let sumX = 0, sumY = 0;
+            let bestIdx = i, bestD = distArr ? distArr[i] : 1;
+            let minX = GW, maxX = 0, minY = GH, maxY = 0;
+
+            while (h < cells.length) {
+              const c = cells[h++];
+              const cx = c % GW, cy = (c / GW) | 0;
+              sumX += cx; sumY += cy;
+              if (cx < minX) minX = cx;
+              if (cx > maxX) maxX = cx;
+              if (cy < minY) minY = cy;
+              if (cy > maxY) maxY = cy;
+              if (distArr && distArr[c] > bestD) {
+                bestD = distArr[c];
+                bestIdx = c;
+              }
+              if (cx > 0 && !visited[c - 1] && predicate(c - 1)) { visited[c - 1] = 1; cells.push(c - 1); }
+              if (cx < GW - 1 && !visited[c + 1] && predicate(c + 1)) { visited[c + 1] = 1; cells.push(c + 1); }
+              if (cy > 0 && !visited[c - GW] && predicate(c - GW)) { visited[c - GW] = 1; cells.push(c - GW); }
+              if (cy < GH - 1 && !visited[c + GW] && predicate(c + GW)) { visited[c + GW] = 1; cells.push(c + GW); }
+            }
+
+            const n = cells.length;
+            const meanX = sumX / n, meanY = sumY / n;
+            let sxx = 0, syy = 0, sxy = 0;
+            for (let k = 0; k < n; k++) {
+              const dx = (cells[k] % GW) - meanX;
+              const dy = ((cells[k] / GW) | 0) - meanY;
+              sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+            }
+            const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+            const trace = sxx + syy;
+            const det = Math.sqrt(Math.max(0, (sxx - syy) * (sxx - syy) + 4 * sxy * sxy));
+            const elongation = trace > 0 ? (trace + det) / Math.max(1e-3, trace - det) : 1;
+
+            comps.push({
+              size: n,
+              meanX, meanY,
+              poleX: bestIdx % GW,
+              poleY: (bestIdx / GW) | 0,
+              maxDist: bestD,
+              spanX: maxX - minX + 1,
+              spanY: maxY - minY + 1,
+              angle,
+              elongation
+            });
+          }
+          comps.sort((a, b) => b.size - a.size);
+          return comps;
+        };
+
+        const rng = createRng(state.seed + "-atlas-gazetteer").next;
+        const pickShuffled = (arr) => {
+          const copy = arr.slice();
+          for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+          }
+          return copy;
+        };
+
+        const contNames = pickShuffled(ATLAS_CONTINENT_NAMES);
+        const rangeNames = pickShuffled(ATLAS_RANGE_NAMES);
+        const seaNames = pickShuffled(ATLAS_SEA_NAMES);
+        const mesaNames = pickShuffled(ATLAS_MESA_NAMES);
+
+        const placed = [];
+        const canPlace = (x, y, radX, radY, pad = 1.0) => {
+          for (let i = 0; i < placed.length; i++) {
+            const p = placed[i];
+            const dx = Math.abs(x - p.x) / ((radX + p.rx) * pad);
+            const dy = Math.abs(y - p.y) / ((radY + p.ry) * pad);
+            if (dx < 1.0 && dy < 1.0) return false;
+          }
+          return true;
+        };
+        const recordPlace = (x, y, rx, ry) => placed.push({ x, y, rx, ry });
+
+        const scaleUnit = Math.min(W, H * 2) / 1600;
+        const toPxX = (gx) => ((gx + 0.5) / GW) * W;
+        const toPxY = (gy) => ((gy + 0.5) / GH) * H;
+
+        // A. Label Major Continents
+        const continents = findComponents((i) => isLandCell(cellType[i]), landDist);
+        const majorContinents = continents.filter((c) => c.size >= 38 && c.maxDist >= 3).slice(0, 5);
+
+        majorContinents.forEach((c, idx) => {
+          const name = contNames[idx % contNames.length];
+          const lx = toPxX(c.poleX * 0.68 + c.meanX * 0.32);
+          const ly = toPxY(c.poleY * 0.68 + c.meanY * 0.32);
+          const fontPx = Math.round(Math.max(13, Math.min(30, (13 + Math.sqrt(c.size) * 0.55) * scaleUnit)));
+          const tracking = Math.round(fontPx * 0.42);
+          let tilt = c.elongation > 3.2 && c.size < 450 ? c.angle : 0;
+          if (tilt > Math.PI * 0.5) tilt -= Math.PI;
+          if (tilt < -Math.PI * 0.5) tilt += Math.PI;
+          tilt = Math.max(-0.55, Math.min(0.55, tilt));
+
+          const estHalfW = (name.length * (fontPx * 0.62 + tracking)) * 0.5;
+          const estHalfH = fontPx * 0.85;
+          if (canPlace(lx, ly, estHalfW, estHalfH, 0.95)) {
+            ctx.font = `700 ${fontPx}px system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+            drawSpacedText(ctx, name, lx, ly, tilt, tracking, "#111418", "rgba(255,255,255,0.82)", Math.max(2, fontPx * 0.14));
+            recordPlace(lx, ly, estHalfW, estHalfH);
+          }
+        });
+
+        // B. Label Crosshatched Mesas / Badlands
+        if (state.atlasBadlands) {
+          const mesas = findComponents((i) => cellType[i] === 3 && landDist[i] >= 2, landDist)
+            .filter((m) => m.size >= 14)
+            .slice(0, 1);
+          mesas.forEach((m, idx) => {
+            const label = mesaNames[idx % mesaNames.length];
+            const lx = toPxX(m.meanX);
+            const ly = toPxY(m.meanY);
+            const fontPx = Math.round(Math.max(11, 15.5 * scaleUnit));
+            const parts = label.split(" ");
+            if (canPlace(lx, ly, fontPx * 2.6, fontPx * 1.3, 0.85)) {
+              ctx.save();
+              ctx.font = `700 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.lineWidth = Math.max(2.5, fontPx * 0.22);
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+              ctx.fillStyle = "#101317";
+              if (parts.length === 2) {
+                ctx.strokeText(parts[0], lx, ly - fontPx * 0.56);
+                ctx.fillText(parts[0], lx, ly - fontPx * 0.56);
+                ctx.strokeText(parts[1], lx, ly + fontPx * 0.56);
+                ctx.fillText(parts[1], lx, ly + fontPx * 0.56);
+              } else {
+                ctx.strokeText(label, lx, ly);
+                ctx.fillText(label, lx, ly);
+              }
+              ctx.restore();
+              recordPlace(lx, ly, fontPx * 2.5, fontPx * 1.25);
+            }
+          });
+        }
+
+        // C. Label Flat Grey Mountain Ranges
+        if (state.atlasMountains) {
+          const ranges = findComponents((i) => cellType[i] === 2, landDist)
+            .filter((r) => r.size >= 16)
+            .slice(0, 3);
+          ranges.forEach((r, idx) => {
+            const name = rangeNames[idx % rangeNames.length];
+            const lx = toPxX(r.meanX);
+            const ly = toPxY(r.meanY);
+            const fontPx = Math.round(Math.max(10, 14.5 * scaleUnit));
+            let tilt = r.angle;
+            if (tilt > Math.PI * 0.5) tilt -= Math.PI;
+            if (tilt < -Math.PI * 0.5) tilt += Math.PI;
+            const tracking = Math.round(fontPx * 0.16);
+            const estHalfW = name.length * (fontPx * 0.32 + tracking * 0.5);
+            if (canPlace(lx, ly, estHalfW, fontPx * 0.9, 0.85)) {
+              ctx.font = `600 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+              drawSpacedText(ctx, name, lx, ly, tilt, tracking, "#22262b", "rgba(255,255,255,0.65)", Math.max(1.5, fontPx * 0.12));
+              recordPlace(lx, ly, estHalfW, fontPx * 0.9);
+            }
+          });
+        }
+
+        // D. Label Major Oceans & Interior Barrier Seas from Ocean Distance Maxima
+        const oceanPeaks = [];
+        for (let gy = 10; gy < GH - 10; gy++) {
+          for (let gx = 12; gx < GW - 12; gx++) {
+            const idx = gy * GW + gx;
+            const d = oceanDist[idx];
+            if (d < 6) continue;
+            let isMax = true;
+            for (let dy = -4; dy <= 4 && isMax; dy++) {
+              for (let dx = -5; dx <= 5; dx++) {
+                if (oceanDist[(gy + dy) * GW + (gx + dx)] > d) { isMax = false; break; }
+              }
+            }
+            if (isMax) oceanPeaks.push({ gx, gy, d });
+          }
+        }
+        oceanPeaks.sort((a, b) => b.d - a.d);
+
+        const selectedBasins = [];
+        for (let i = 0; i < oceanPeaks.length && selectedBasins.length < 2; i++) {
+          const cand = oceanPeaks[i];
+          if (cand.d < 10) break;
+          if (selectedBasins.every((s) => Math.hypot(s.gx - cand.gx, s.gy - cand.gy) > GW * 0.28)) {
+            selectedBasins.push(cand);
+          }
+        }
+
+        const oceanTitles = ["GREATER OCEAN", "LESSER OCEAN"];
+        const oceanInk = isBwOcean ? "#1f2937" : "rgba(255, 255, 255, 0.93)";
+        selectedBasins.forEach((b, idx) => {
+          const title = oceanTitles[idx];
+          const lx = toPxX(b.gx);
+          const ly = toPxY(b.gy);
+          const fontPx = Math.round(Math.max(12, (idx === 0 ? 19 : 16.5) * scaleUnit));
+          const tracking = Math.round(fontPx * 0.44);
+          const tilt = (idx === 0 ? 0.48 : -0.34) * (b.gy > GH * 0.5 ? 1 : -1);
+          const estHalfW = title.length * (fontPx * 0.34 + tracking * 0.5);
+          if (canPlace(lx, ly, estHalfW, fontPx * 1.1, 0.85)) {
+            ctx.font = `600 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+            drawSpacedText(ctx, title, lx, ly, tilt, tracking, oceanInk, null, 0);
+            recordPlace(lx, ly, estHalfW, fontPx * 1.1);
+          }
+        });
+
+        // Interior / Barrier Sea nestled between continents (moderate oceanDist flanked by land)
+        for (let i = 0; i < oceanPeaks.length; i++) {
+          const p = oceanPeaks[i];
+          if (p.d < 5 || p.d > 12) continue;
+          if (selectedBasins.some((s) => Math.hypot(s.gx - p.gx, s.gy - p.gy) < GW * 0.2)) continue;
+          const lx = toPxX(p.gx);
+          const ly = toPxY(p.gy);
+          const seaTitle = seaNames[0];
+          const fontPx = Math.round(Math.max(10, 13.5 * scaleUnit));
+          const tracking = Math.round(fontPx * 0.28);
+          // Measure channel orientation by probing furthest open water angle
+          let bestAng = -0.55, bestReach = 0;
+          for (let a = 0; a < 6; a++) {
+            const ang = -Math.PI * 0.42 + (a / 5) * Math.PI * 0.84;
+            let reach = 0;
+            for (let s = -12; s <= 12; s++) {
+              const tx = Math.round(p.gx + Math.cos(ang) * s);
+              const ty = Math.round(p.gy + Math.sin(ang) * s);
+              if (tx >= 0 && tx < GW && ty >= 0 && ty < GH && cellType[ty * GW + tx] === 0) reach++;
+            }
+            if (reach > bestReach) { bestReach = reach; bestAng = ang; }
+          }
+          const estHalfW = seaTitle.length * (fontPx * 0.28 + tracking * 0.5);
+          if (canPlace(lx, ly, estHalfW, fontPx, 0.85)) {
+            ctx.font = `italic 600 ${fontPx}px Georgia, "Times New Roman", serif`;
+            drawSpacedText(ctx, seaTitle, lx, ly, bestAng, tracking, isBwOcean ? "#111" : "rgba(18, 42, 66, 0.88)", null, 0);
+            recordPlace(lx, ly, estHalfW, fontPx);
+            break;
+          }
+        }
+
+        // E. Reference Key Letters (A, B, C) at Notable Islands / Straits
+        const smallIslands = continents.filter((c) => c.size >= 3 && c.size <= 18 && c.meanY > 14 && c.meanY < GH - 14);
+        const letters = ["A", "B", "C"];
+        let letterIdx = 0;
+        for (let i = 0; i < smallIslands.length && letterIdx < 3; i++) {
+          const isl = smallIslands[i];
+          const lx = toPxX(isl.meanX);
+          const ly = toPxY(Math.max(8, isl.meanY - Math.max(2.2, isl.spanY * 0.75)));
+          const fontPx = Math.round(Math.max(12, 17 * scaleUnit));
+          if (canPlace(lx, ly, fontPx * 1.4, fontPx * 1.4, 1.1)) {
+            ctx.save();
+            ctx.font = `600 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const checkIdx = Math.max(0, Math.min(GH - 1, Math.round(isl.meanY - 2.5))) * GW + Math.round(isl.meanX);
+            const onWater = cellType[checkIdx] === 0 && !isBwOcean;
+            ctx.fillStyle = onWater ? "#ffffff" : "#111418";
+            ctx.fillText(letters[letterIdx++], lx, ly);
+            ctx.restore();
+            recordPlace(lx, ly, fontPx * 1.4, fontPx * 1.4);
+          }
+        }
+      }
+
+      // 2. Crisp Black Cartographic Outer Border Frame
+      const borderW = Math.max(3, Math.round(Math.min(W, H) * 0.0042));
+      ctx.save();
+      ctx.strokeStyle = "#0b0d10";
+      ctx.lineWidth = borderW;
+      ctx.strokeRect(borderW * 0.5, borderW * 0.5, W - borderW, H - borderW);
+      ctx.restore();
+    }
+
+    /* =========================================================================
        8. CPU CANVAS 2D FALLBACK (IF WEBGL IS UNAVAILABLE)
        ========================================================================= */
     function renderCpuFallback(targetCanvas, projOverride) {
@@ -3456,6 +4142,23 @@
           if (proj === 3) {
             const g = Math.max(0, Math.min(255, Math.round(hBase * 255)));
             data[idx] = g; data[idx + 1] = g; data[idx + 2] = g; data[idx + 3] = 255;
+            continue;
+          }
+
+          if (proj === 4) {
+            const oc = hexToRgbNorm(state.atlasOceanHex);
+            const isLand = hydroNorm <= 0.005 || hBase > sea;
+            const nearCoast = hydroNorm > 0.005 && Math.abs(hBase - sea) < 0.012;
+            const isMtn = isLand && state.atlasMountains && (hBase - sea) > 0.24;
+            if (nearCoast) {
+              data[idx] = 12; data[idx + 1] = 14; data[idx + 2] = 18; data[idx + 3] = 255;
+            } else if (!isLand) {
+              data[idx] = Math.round(oc[0] * 255); data[idx + 1] = Math.round(oc[1] * 255); data[idx + 2] = Math.round(oc[2] * 255); data[idx + 3] = 255;
+            } else if (isMtn) {
+              data[idx] = 209; data[idx + 1] = 213; data[idx + 2] = 208; data[idx + 3] = 255;
+            } else {
+              data[idx] = 255; data[idx + 1] = 255; data[idx + 2] = 255; data[idx + 3] = 255;
+            }
             continue;
           }
 
@@ -3590,6 +4293,15 @@
       gl.uniform1i(gl.getUniformLocation(viewProgram, "u_icosaHexLines"), state.icosaHexLines ? 1 : 0);
       gl.uniform1i(gl.getUniformLocation(viewProgram, "u_icosaHillshade"), state.icosaHillshade ? 1 : 0);
 
+      // Simplified RPG Atlas uniforms
+      const atlasOceanLin = srgbHexToLinearRgb(state.atlasOceanHex);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_atlasSmooth"), state.atlasSmooth);
+      gl.uniform1f(gl.getUniformLocation(viewProgram, "u_atlasLineWidth"), state.atlasLineWidth);
+      gl.uniform3fv(gl.getUniformLocation(viewProgram, "u_atlasOceanCol"), atlasOceanLin);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_atlasMountains"), state.atlasMountains ? 1 : 0);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_atlasBadlands"), state.atlasBadlands ? 1 : 0);
+      gl.uniform1i(gl.getUniformLocation(viewProgram, "u_atlasIceCaps"), state.atlasIceCaps ? 1 : 0);
+
       // Star lighting vector
       const az = (state.sunAzimuth * Math.PI) / 180.0;
       const el = (state.sunElevation * Math.PI) / 180.0;
@@ -3648,6 +4360,8 @@
         drawIcosahedralSurveyBanner(ctx2d, W, H);
       } else if (projMode === 0) {
         drawOrbitalTelemetryHud(ctx2d, W, H);
+      } else if (projMode === 4) {
+        drawSimplifiedAtlasOverlays(ctx2d, W, H);
       }
 
       const elapsed = Math.round(performance.now() - t0);
@@ -3662,7 +4376,7 @@
         }
         const rightSum = document.getElementById("bottomSummaryRight");
         if (rightSum) {
-          const projNames = ["Space Sphere", "Equal-Area Map", "Traveller Hex Net", "Raw Master Heightmap"];
+          const projNames = ["Space Sphere", "Equal-Area Map", "Traveller Hex Net", "Raw Master Heightmap", "Simplified Atlas"];
           rightSum.textContent = `${projNames[projMode]} • ${W}×${H} • ${ssaaSamples}×${ssaaSamples} SSAA`;
         }
       }
@@ -3821,6 +4535,7 @@
       document.getElementById("sphereOptions").style.display = state.projection === 0 ? "flex" : "none";
       document.getElementById("equalAreaOptions").style.display = state.projection === 1 ? "flex" : "none";
       document.getElementById("icosaOptions").style.display = state.projection === 2 ? "flex" : "none";
+      document.getElementById("atlasOptions").style.display = state.projection === 4 ? "flex" : "none";
     }
 
     function syncAllControlsFromState() {
@@ -3856,6 +4571,16 @@
       document.getElementById("chkIcosaHexLines").checked = state.icosaHexLines;
       document.getElementById("chkIcosaHillshade").checked = state.icosaHillshade;
       document.getElementById("chkIcosaHeader").checked = state.icosaHeader;
+
+      document.getElementById("rngAtlasSmooth").value = state.atlasSmooth;
+      document.getElementById("valAtlasSmooth").textContent = state.atlasSmooth.toFixed(2);
+      document.getElementById("rngAtlasLine").value = state.atlasLineWidth;
+      document.getElementById("valAtlasLine").textContent = `${state.atlasLineWidth.toFixed(2)} px`;
+      document.getElementById("atlasOceanColor").value = state.atlasOceanHex;
+      document.getElementById("chkAtlasMountains").checked = state.atlasMountains;
+      document.getElementById("chkAtlasBadlands").checked = state.atlasBadlands;
+      document.getElementById("chkAtlasIce").checked = state.atlasIceCaps;
+      document.getElementById("chkAtlasLabels").checked = state.atlasLabels;
 
       document.getElementById("rngBiomeRealism").value = state.biomeRealism;
       document.getElementById("valBiomeRealism").textContent = formatRealismLabel(state.biomeRealism);
@@ -3937,6 +4662,10 @@
         // Unfolded 5.5 x (3 * sqrt(3)/2) icosahedron net + banner padding
         state.width = 3840;
         state.height = 1960;
+      } else if (state.projection === 4) {
+        // Classic 2:1 Simplified RPG Gazetteer Atlas Sheet
+        state.width = 3200;
+        state.height = 1600;
       } else {
         state.width = 4096;
         state.height = 2048;
@@ -4148,6 +4877,48 @@
       });
       document.getElementById("chkIcosaHeader").addEventListener("change", (e) => {
         state.icosaHeader = e.target.checked;
+        scheduleRender(15);
+      });
+
+      // Simplified RPG Atlas Controls
+      document.getElementById("rngAtlasSmooth").addEventListener("input", (e) => {
+        state.atlasSmooth = Number(e.target.value);
+        document.getElementById("valAtlasSmooth").textContent = state.atlasSmooth.toFixed(2);
+        scheduleRender(16);
+      });
+      document.getElementById("rngAtlasLine").addEventListener("input", (e) => {
+        state.atlasLineWidth = Number(e.target.value);
+        document.getElementById("valAtlasLine").textContent = `${state.atlasLineWidth.toFixed(2)} px`;
+        scheduleRender(16);
+      });
+      document.getElementById("atlasOceanColor").addEventListener("input", (e) => {
+        state.atlasOceanHex = e.target.value.toLowerCase();
+        scheduleRender(16);
+      });
+      document.getElementById("btnAtlasCyan").addEventListener("click", () => {
+        state.atlasOceanHex = "#009bd6";
+        document.getElementById("atlasOceanColor").value = state.atlasOceanHex;
+        scheduleRender(15);
+      });
+      document.getElementById("btnAtlasBw").addEventListener("click", () => {
+        state.atlasOceanHex = "#e9eef4";
+        document.getElementById("atlasOceanColor").value = state.atlasOceanHex;
+        scheduleRender(15);
+      });
+      document.getElementById("chkAtlasMountains").addEventListener("change", (e) => {
+        state.atlasMountains = e.target.checked;
+        scheduleRender(15);
+      });
+      document.getElementById("chkAtlasBadlands").addEventListener("change", (e) => {
+        state.atlasBadlands = e.target.checked;
+        scheduleRender(15);
+      });
+      document.getElementById("chkAtlasIce").addEventListener("change", (e) => {
+        state.atlasIceCaps = e.target.checked;
+        scheduleRender(15);
+      });
+      document.getElementById("chkAtlasLabels").addEventListener("change", (e) => {
+        state.atlasLabels = e.target.checked;
         scheduleRender(15);
       });
 
@@ -4416,7 +5187,7 @@
       document.getElementById("btnExportPng").addEventListener("click", () => {
         const canvas = document.getElementById("planetCanvas");
         const cleanName = (state.worldName || "planet").toLowerCase().replace(/[^a-z0-9]+/g, "_");
-        const projTag = ["sphere", "equal_area", "traveller_hex", "heightmap"][state.projection];
+        const projTag = ["sphere", "equal_area", "traveller_hex", "heightmap", "simplified_atlas"][state.projection];
         exportCanvasPng(canvas, `${cleanName}_${formatUwpString(state.uwp)}_${projTag}_${canvas.width}x${canvas.height}.png`);
         showToast(`Exported ${canvas.width}×${canvas.height} PNG`);
       });

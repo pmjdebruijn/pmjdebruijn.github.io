@@ -1,0 +1,2482 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WARFORGE // Parametric Tabletop Wargame Ruleset & AsciiDoc Generator</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            forge: {
+              50: '#f4f6f8',
+              100: '#e4e8ee',
+              700: '#252b37',
+              800: '#181c24',
+              900: '#101319',
+              950: '#0a0c10',
+              accent: '#f59e0b',
+              accentHover: '#d97706'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbar for crisp engineering aesthetic */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+    .adoc-preview h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: 0.5rem; border-bottom: 2px solid rgba(245, 158, 11, 0.5); padding-bottom: 0.35rem; }
+    .adoc-preview h2 { font-size: 1.35rem; font-weight: 700; margin-top: 1.5rem; margin-bottom: 0.5rem; color: #f59e0b; }
+    .adoc-preview h3 { font-size: 1.1rem; font-weight: 600; margin-top: 1.1rem; margin-bottom: 0.35rem; }
+    .adoc-preview h4 { font-size: 0.98rem; font-weight: 600; margin-top: 0.85rem; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .adoc-preview p { margin-bottom: 0.65rem; line-height: 1.6; }
+    .adoc-preview ul, .adoc-preview ol { margin-left: 1.4rem; margin-bottom: 0.75rem; }
+    .adoc-preview ul { list-style-type: disc; }
+    .adoc-preview ol { list-style-type: decimal; }
+    .adoc-preview li { margin-bottom: 0.25rem; line-height: 1.5; }
+    .adoc-preview table { width: 100%; border-collapse: collapse; margin: 0.85rem 0; font-size: 0.85rem; }
+    .adoc-preview th, .adoc-preview td { border: 1px solid rgba(148, 163, 184, 0.3); padding: 0.45rem 0.6rem; text-align: left; }
+    .adoc-preview th { background: rgba(245, 158, 11, 0.12); font-weight: 600; }
+    .adoc-preview .admonition { border-left: 4px solid #f59e0b; background: rgba(245, 158, 11, 0.08); padding: 0.65rem 0.85rem; border-radius: 0.375rem; margin: 0.75rem 0; font-size: 0.88rem; }
+    .adoc-preview code { font-family: 'JetBrains Mono', monospace; background: rgba(148, 163, 184, 0.18); padding: 0.1rem 0.35rem; border-radius: 0.25rem; font-size: 0.85em; }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-forge-950 text-slate-800 dark:text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-amber-500/30">
+
+  <!-- Toast Notification Box (No alert/confirm used anywhere) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header Bar -->
+  <header class="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-forge-900/95 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-bold shadow-sm">
+          <!-- D20 / Tactics Hex SVG -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+            <line x1="12" y1="2" x2="12" y2="22"></line>
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold tracking-tight text-base sm:text-lg">WARFORGE</span>
+            <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">AsciiDoc Engine v2.4</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Parametric Tabletop Wargame Ruleset Compiler (RFC 2119 &amp; Dialect Aware)</p>
+        </div>
+      </div>
+
+      <!-- Preset Loader & Export Toolbar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-forge-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1">
+          <label for="presetSelect" class="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">Preset:</label>
+          <select id="presetSelect" class="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer pr-1">
+            <option value="">-- Load Reference Architecture --</option>
+            <option value="grimdark3e">Grimdark Battle (WH40K 3rd / Mordheim Hybrid)</option>
+            <option value="rankflank">Rank &amp; Flank Regiments (WFB / Kings of War)</option>
+            <option value="cubezone">Tactical Cube Grid Skirmish (Deadzone Style)</option>
+            <option value="wizardband">Relic Warband D20 (Frostgrave / Stargrave)</option>
+            <option value="battlesystem">Mass Fantasy Command (AD&amp;D Battlesystem)</option>
+          </select>
+        </div>
+
+        <button id="btnCopyAdoc" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-forge-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          <span>Copy .adoc</span>
+        </button>
+
+        <button id="btnDownloadAdoc" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Download .adoc</span>
+        </button>
+
+        <!-- JSON Export / Import -->
+        <button id="btnExportJson" type="button" title="Export Configuration JSON" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-forge-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition">
+          JSON &uarr;
+        </button>
+        <label title="Import Configuration JSON" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-forge-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition cursor-pointer">
+          JSON &darr;
+          <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+
+        <!-- Theme Toggle -->
+        <button id="btnThemeToggle" type="button" title="Toggle Light/Dark Mode" class="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-forge-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition">
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Split View -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 p-3 sm:p-4">
+
+    <!-- LEFT PANEL: Parametric Configuration Tabs & Forms (7 cols on lg) -->
+    <section class="lg:col-span-7 flex flex-col bg-white dark:bg-forge-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+      <!-- Category Navigation Pills -->
+      <nav id="configTabNav" class="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-forge-800/70 px-2 pt-2 gap-1 text-xs font-semibold">
+        <button data-tab="meta" class="cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-amber-500 text-amber-600 dark:text-amber-400 bg-white dark:bg-forge-900 whitespace-nowrap">1. Meta &amp; Language</button>
+        <button data-tab="spatial" class="cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">2. Space &amp; Table</button>
+        <button data-tab="dice" class="cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">3. Dice Engine</button>
+        <button data-tab="turns" class="cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">4. Turns &amp; States</button>
+        <button data-tab="profiles" class="cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">5. Stats &amp; Units</button>
+        <button data-tab="weapons" class="cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">6. Weapons &amp; AoE</button>
+        <button data-tab="scenarios" class="cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">7. Scenarios &amp; Factions</button>
+        <button data-tab="calculator" class="cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">8. Point Calculator</button>
+      </nav>
+
+      <!-- Tab Panels Container -->
+      <div class="p-4 sm:p-5 overflow-y-auto max-h-[calc(100vh-175px)] space-y-6">
+
+        <!-- TAB 1: META & LANGUAGE STANDARDS -->
+        <div id="tab-meta" class="cfg-panel space-y-5">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Ruleset Metadata &amp; Linguistic Precision</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Configure document header attributes, spelling dialect localization, and RFC 2119 normative keyword enforcement.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Ruleset Title</label>
+              <input id="metaTitle" type="text" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Subtitle / Edition Tagline</label>
+              <input id="metaSubtitle" type="text" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Lead Author / Studio</label>
+              <input id="metaAuthor" type="text" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold mb-1">Version</label>
+                <input id="metaVersion" type="text" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Genre / Scale</label>
+                <select id="metaGenre" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-2.5 py-2 text-sm focus:outline-none focus:border-amber-500">
+                  <option value="28mm Grimdark Sci-Fi">28mm Grimdark Sci-Fi</option>
+                  <option value="28mm High Fantasy">28mm High Fantasy</option>
+                  <option value="28mm Dark Fantasy Skirmish">28mm Dark Fantasy Skirmish</option>
+                  <option value="15mm Mass Fantasy">15mm Mass Fantasy</option>
+                  <option value="Hard Sci-Fi Tactical">Hard Sci-Fi Tactical</option>
+                  <option value="Historical / Black Powder">Historical / Black Powder</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-forge-800/70 border border-slate-200 dark:border-slate-700">
+              <label class="block text-xs font-bold uppercase tracking-wide mb-1.5">Spelling Standard</label>
+              <select id="metaDialect" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-3 py-2 text-sm font-medium focus:outline-none focus:border-amber-500">
+                <option value="US">American English (Merriam-Webster: Armor, Maneuver, Center)</option>
+                <option value="UK">British English (Oxford Concise: Armour, Manoeuvre, Centre)</option>
+              </select>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">Automatically localizes terms across rules, attributes, weapon traits, and introduction text (e.g., <span id="dialectSample" class="font-mono text-amber-600 dark:text-amber-400">Armor / Maneuver / Defense / Meter / Caliber</span>).</p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-forge-800/70 border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <label for="metaRfc2119" class="text-xs font-bold uppercase tracking-wide">RFC 2119 Normative Precision</label>
+                  <input id="metaRfc2119" type="checkbox" class="w-4 h-4 accent-amber-500 rounded cursor-pointer" />
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Enforces unambiguous specification keywords (<code class="font-mono">MUST</code>, <code class="font-mono">MUST NOT</code>, <code class="font-mono">SHALL</code>, <code class="font-mono">SHOULD</code>, <code class="font-mono">MAY</code>, <code class="font-mono">REQUIRED</code>, <code class="font-mono">OPTIONAL</code>) and embeds an RFC 2119 specification clause in Chapter 1.</p>
+              </div>
+              <div class="mt-2 flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700">
+                <label for="metaToc" class="text-xs font-medium">Include AsciiDoc <code class="font-mono">:toc: left</code> &amp; <code class="font-mono">:sectnums:</code></label>
+                <input id="metaToc" type="checkbox" class="w-4 h-4 accent-amber-500 rounded cursor-pointer" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1">Introduction Setting &amp; Design Philosophy Blurb</label>
+            <textarea id="metaIntroBlurb" rows="3" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-500"></textarea>
+          </div>
+        </div>
+
+        <!-- TAB 2: SPATIAL & MEASUREMENT SYSTEM -->
+        <div id="tab-spatial" class="cfg-panel hidden space-y-5">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Spatial Measurement, Pre-Measuring &amp; Battlefield Geometry</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Define linear or discrete grid/hex movement units, pre-measuring legality, and battlefield dimensions.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Primary Unit of Measure</label>
+              <select id="measureUnit" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                <option value="inches">Inches (") — Classic Tape/Ruler</option>
+                <option value="cm">Centimeters / Centimetres (cm) — Metric Linear</option>
+                <option value="squares">Grid Squares / Cubes — Orthogonal/Diagonal Grid</option>
+                <option value="hexes">Hexagonal Grid — TacticallyTessellated Hexes</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold mb-1">Pre-Measuring Policy</label>
+              <select id="premeasurePolicy" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                <option value="allowed">Allowed at Any Time (Open Information)</option>
+                <option value="forbidden">Strictly Forbidden (Declare Action &amp; Target Before Measuring)</option>
+                <option value="command">Restricted (Allowed Only Within Leader Command Range)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Conditional Grid / Hex Geometry Options -->
+          <div id="gridHexConfigBox" class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Square / Hex Physical Size</label>
+              <input id="gridCellSize" type="text" placeholder='3"' class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-3 py-1.5 text-sm" />
+            </div>
+            <div id="hexMeasureAxisWrap">
+              <label class="block text-xs font-semibold mb-1">Hex Measurement Axis</label>
+              <select id="hexOrientation" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-2.5 py-1.5 text-sm">
+                <option value="flat-to-flat">Flat-to-Flat (Across Parallel Edges)</option>
+                <option value="peak-to-peak">Peak-to-Peak (Vertex-to-Vertex)</option>
+              </select>
+            </div>
+            <div id="squareDiagonalWrap">
+              <label class="block text-xs font-semibold mb-1">Square Diagonal Movement</label>
+              <select id="squareDiagonalRule" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-2.5 py-1.5 text-sm">
+                <option value="equal">1 Square (Chebyshev / Deadzone Cube)</option>
+                <option value="alternating">1-2-1-2 Alternating Cost</option>
+                <option value="orthogonal">Forbidden (Orthogonal Only)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Standard Table Size</label>
+              <select id="tableSizePreset" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="6' x 4' (180cm x 120cm)">6' x 4' (180cm x 120cm) — Battle</option>
+                <option value="4' x 4' (120cm x 120cm)">4' x 4' (120cm x 120cm) — Skirmish</option>
+                <option value="3' x 3' (90cm x 90cm)">3' x 3' (90cm x 90cm) — Tight Skirmish</option>
+                <option value="2' x 2' (60cm x 60cm / 8x8 Grid)">2' x 2' (60cm x 60cm / 8x8 Grid)</option>
+                <option value="44&quot; x 60&quot; (112cm x 152cm)">44" x 60" — Tournament Strike</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Standard Deployment Depth</label>
+              <input id="deploymentDepth" type="number" min="1" max="100" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Line of Sight (LoS) Model</label>
+              <select id="losModel" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="true">True Line of Sight (Model's Eye View)</option>
+                <option value="volumetric">Base-to-Base Cylinder / Height Tiers</option>
+                <option value="gridcenter">Cell Center-to-Center Ray</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: DICE & RESOLUTION MECHANICS -->
+        <div id="tab-dice" class="cfg-panel hidden space-y-5">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Stochastic Resolution &amp; Dice Mechanics</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Configure polyhedral die type, bell-curve sums or dice pools, roll direction, critical bounds, and exploding dice.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Resolution Architecture</label>
+              <select id="diceMode" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="single">Single Die Check (1dX)</option>
+                <option value="bell">Combined Bell-Curve Sum (2d6 / 2d10 / 3d6)</option>
+                <option value="pool">Dice Pool (Count Successes vs. Target)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold mb-1">Die / Combination Type</label>
+              <select id="diceType" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="D4">D4 (Four-sided)</option>
+                <option value="D6">D6 (Six-sided)</option>
+                <option value="D8">D8 (Eight-sided)</option>
+                <option value="D10">D10 (Ten-sided)</option>
+                <option value="D12">D12 (Twelve-sided)</option>
+                <option value="D20">D20 (Twenty-sided)</option>
+                <option value="2D6">2D6 (2–12 Bell Curve)</option>
+                <option value="2D10">2D10 (2–20 Bell Curve)</option>
+                <option value="3D6">3D6 (3–18 Tight Bell Curve)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold mb-1">Success Comparison</label>
+              <select id="rollDirection" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="high">Roll High (Equal or Exceed Target Number)</option>
+                <option value="low">Roll Low (Equal or Under Characteristic)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="poolSettingsWrap" class="p-3.5 rounded-xl bg-slate-50 dark:bg-forge-800/70 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Default Target Number (TN)</label>
+              <input id="defaultTargetNum" type="number" min="2" max="30" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-3 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Opposed Roll Tie-Breaker</label>
+              <select id="tieBreaker" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-3 py-1.5 text-sm">
+                <option value="defender">Defender / Target Wins Ties</option>
+                <option value="attacker">Active Unit / Attacker Wins Ties</option>
+                <option value="reroll">Mutual Stalemate / Re-roll</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Natural Bounds & Crits -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+              <input id="natOneFails" type="checkbox" class="mt-0.5 w-4 h-4 accent-amber-500" />
+              <div>
+                <span class="block text-xs font-bold">Unmodified Min Always Fails</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">A natural minimum roll (1, or snake-eyes) automatically fails regardless of modifiers.</span>
+              </div>
+            </label>
+
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+              <input id="natMaxSucceeds" type="checkbox" class="mt-0.5 w-4 h-4 accent-amber-500" />
+              <div>
+                <span class="block text-xs font-bold">Unmodified MAX Always Succeeds</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">A natural maximum face automatically succeeds regardless of penalties.</span>
+              </div>
+            </label>
+
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+              <input id="explodingDice" type="checkbox" class="mt-0.5 w-4 h-4 accent-amber-500" />
+              <div>
+                <span class="block text-xs font-bold">Exploding Dice (Ace / Surge)</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">Rolling maximum face grants an immediate bonus die roll added to the result.</span>
+              </div>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-forge-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="critHitEnabled" class="text-xs font-bold uppercase">Critical Hits</label>
+                <input id="critHitEnabled" type="checkbox" class="w-4 h-4 accent-amber-500" />
+              </div>
+              <input id="critHitEffect" type="text" placeholder="Critical Hit effect..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-2.5 py-1.5 text-xs" />
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-forge-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="critFailEnabled" class="text-xs font-bold uppercase">Critical Failures / Fumbles</label>
+                <input id="critFailEnabled" type="checkbox" class="w-4 h-4 accent-amber-500" />
+              </div>
+              <input id="critFailEffect" type="text" placeholder="Critical Failure effect..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-2.5 py-1.5 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: ACTIVATION, PHASES & UNIT STATES -->
+        <div id="tab-turns" class="cfg-panel hidden space-y-5">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Turn Sequence, Phases, Combat Rules &amp; Unit States</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Select player cadence, toggle &amp; reorder round phases, define shooting-into-melee legality, and configure morale/status states.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Activation / Turn Cadence</label>
+              <select id="turnStructure" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="igougo">IGOUGO Full Turn (Player A completes entire turn, then Player B)</option>
+                <option value="alt-phase">Alternating Phases (Player A &amp; B alternate each active phase)</option>
+                <option value="alt-unit">Alternating Unit Activations (Player A activates 1 unit, Player B activates 1 unit)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold mb-1">Shooting Into Close Combat</label>
+              <select id="shootIntoMelee" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="forbidden">Strictly Forbidden (Engaged units cannot be targeted by ranged attacks)</option>
+                <option value="random">Allowed — Randomized Allocation (Failed hits or 50% strike engaged allies)</option>
+                <option value="penalty">Allowed at Penalty (-2 modifier; natural 1 strikes friendly engaged model)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Configurable Phase Sequence List -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-bold uppercase tracking-wide">Phase Sequence &amp; Ordering</label>
+              <span class="text-[11px] text-slate-500">Toggle active phases or use &uarr;/&darr; to reorder</span>
+            </div>
+            <div id="phasesListContainer" class="space-y-1.5"></div>
+          </div>
+
+          <!-- Unit States beyond Alive/Dead -->
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <label class="text-xs font-bold uppercase tracking-wide">Unit States Beyond Alive / Dead</label>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Enable tactical tokens, morale degradation, or skirmish injury table states (Mordheim / Deadzone / Frostgrave style).</p>
+              </div>
+              <button id="btnAddState" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25">+ Add State</button>
+            </div>
+            <div id="statesListContainer" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- TAB 5: CHARACTERISTIC PROFILES & UNIT TYPES -->
+        <div id="tab-profiles" class="cfg-panel hidden space-y-6">
+          <!-- Characteristic Profile Table -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Custom Characteristic Profile</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Each stat has a Proper Name, Mnemonic, Baseline Value, and Point Weight for the Cost Calculator.</p>
+              </div>
+              <button id="btnAddStat" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-600">+ Add Stat</button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 dark:bg-forge-800 text-slate-600 dark:text-slate-300 uppercase">
+                  <tr>
+                    <th class="p-2">Proper Name</th>
+                    <th class="p-2 w-20">Mnemonic</th>
+                    <th class="p-2 w-16">Default</th>
+                    <th class="p-2 w-20">Pt Weight</th>
+                    <th class="p-2">Rule Description</th>
+                    <th class="p-2 w-10"></th>
+                  </tr>
+                </thead>
+                <tbody id="statsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Unit Types Table -->
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Custom Unit Categories &amp; Basing Standards</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Define model counts, base geometry (Square, Round, Pill, Oval), formation spacing, and cost multipliers.</p>
+              </div>
+              <button id="btnAddUnitType" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-600">+ Add Unit Type</button>
+            </div>
+            <div id="unitTypesContainer" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 6: WEAPONS, SPECIAL RULES & TEMPLATES -->
+        <div id="tab-weapons" class="cfg-panel hidden space-y-6">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Armory Weapon Profiles &amp; Traits</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Define Melee, Ranged, and Artillery profiles along with reusable Weapon Special Rules.</p>
+              </div>
+              <button id="btnAddWeapon" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-600">+ Add Weapon</button>
+            </div>
+            <div id="weaponsListContainer" class="space-y-2"></div>
+          </div>
+
+          <!-- Area of Effect & Templates -->
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Weapon Templates &amp; Area-of-Effect (AoE)</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Configure physical templates (Teardrop Flame, 3"/5" Blast) or Grid/Hex blast zones and scatter rules.</p>
+              </div>
+              <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input id="templatesEnabled" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span>Enable Templates</span>
+              </label>
+            </div>
+
+            <div id="templateOptionsWrap" class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-forge-800/70 border border-slate-200 dark:border-slate-700">
+              <label class="flex items-center gap-2 text-xs">
+                <input id="tplFlame" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span>Flame / Breath Teardrop (8" Cone / 3-Cell Spray)</span>
+              </label>
+              <label class="flex items-center gap-2 text-xs">
+                <input id="tplSmallBlast" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span>Small Blast (3" Diameter / 3x3 Area)</span>
+              </label>
+              <label class="flex items-center gap-2 text-xs">
+                <input id="tplLargeBlast" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span>Large Ordnance Blast (5" Diameter / Radius 2)</span>
+              </label>
+              <label class="flex items-center gap-2 text-xs">
+                <input id="tplScatter" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span>Scatter Deviation on Miss (Directional Die + Distance)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Special Weapon Traits -->
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider">Weapon Special Rules Glossary</h3>
+              <button id="btnAddTrait" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">+ Add Rule</button>
+            </div>
+            <div id="traitsListContainer" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- TAB 7: SCENARIOS, OBJECTIVES & FACTIONS -->
+        <div id="tab-scenarios" class="cfg-panel hidden space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Standard Game Length</label>
+              <select id="gameLengthRule" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="Fixed 6 Rounds">Fixed 6 Battle Rounds</option>
+                <option value="Fixed 5 Rounds">Fixed 5 Battle Rounds</option>
+                <option value="Variable 5+ Rounds (4+ on Round 5 continues)">Variable Length (5 Rounds + Random 4+ Continuation)</option>
+                <option value="Until Rout Threshold / Sudden Death">Until Army Rout Threshold or Objective Cap</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Reinforcements &amp; Reserves Policy</label>
+              <select id="reinforcementsRule" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-forge-800 px-3 py-2 text-sm">
+                <option value="reserves_roll">Tactical Reserves (Up to 50% of force; roll from Round 2+)</option>
+                <option value="flank_guaranteed">Guaranteed Flank Entry (Arrive Round 2–3 on table edge)</option>
+                <option value="none">No Mid-Battle Reinforcements (All forces deploy at start)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Scenarios CRUD -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Matched Play Scenarios &amp; Objectives</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Define deployment styles, victory points, and primary tactical objectives.</p>
+              </div>
+              <button id="btnAddScenario" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-600">+ Add Scenario</button>
+            </div>
+            <div id="scenariosContainer" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Factions CRUD -->
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Factions &amp; Army Doctrines</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Define playable factions, lore summaries, and army-wide special doctrines.</p>
+              </div>
+              <button id="btnAddFaction" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-600">+ Add Faction</button>
+            </div>
+            <div id="factionsContainer" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 8: INTERACTIVE UNIT POINT COST CALCULATOR -->
+        <div id="tab-calculator" class="cfg-panel hidden space-y-5">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Parametric Unit Point-Cost Calculator &amp; Roster Builder</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Design sample units using your live Characteristics, Unit Types, and Armory Weapons. Saved units are automatically embedded into the AsciiDoc Force List &amp; Point Formula Appendix.</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-forge-800/80 border border-slate-200 dark:border-slate-700 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold mb-1">Unit Name</label>
+                <input id="calcUnitName" type="text" value="Veteran Vanguard Squad" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-3 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Unit Category</label>
+                <select id="calcUnitType" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-2.5 py-1.5 text-sm"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Model Count</label>
+                <input id="calcModelCount" type="number" min="1" max="100" value="5" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-forge-900 px-3 py-1.5 text-sm" />
+              </div>
+            </div>
+
+            <!-- Dynamic Stat Sliders / Inputs -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide mb-1.5">Unit Characteristic Values</label>
+              <div id="calcStatsInputs" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2"></div>
+            </div>
+
+            <!-- Weapon Loadout Checkboxes -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide mb-1.5">Equipped Weapons (Per Model)</label>
+              <div id="calcWeaponsChecks" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Live Computed Cost Banner -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+              <div class="space-y-0.5">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Formula Breakdown: <span id="calcFormulaBreakdown" class="font-mono text-slate-700 dark:text-slate-200"></span></div>
+                <div class="text-lg font-bold text-amber-600 dark:text-amber-400">
+                  <span id="calcPerModelPts">0</span> pts/model &bull; Total Squad: <span id="calcTotalPts">0</span> pts
+                </div>
+              </div>
+              <button id="btnSaveSampleUnit" type="button" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-sm transition">
+                + Add Unit to Ruleset Appendix
+              </button>
+            </div>
+          </div>
+
+          <!-- Saved Sample Units List -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider">Embedded Sample Roster Profiles</h3>
+              <label class="flex items-center gap-1.5 text-xs cursor-pointer">
+                <input id="includePointFormulaAppendix" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span>Include Mathematical Point-Costing Appendix in .adoc</span>
+              </label>
+            </div>
+            <div id="savedUnitsContainer" class="space-y-2"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: Live AsciiDoc Output & Rendered Preview (5 cols on lg) -->
+    <section class="lg:col-span-5 flex flex-col bg-white dark:bg-forge-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+      <!-- Output View Switcher -->
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-forge-800/70 px-3 py-2">
+        <div class="flex items-center gap-1.5">
+          <button id="btnViewSource" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950">AsciiDoc (.adoc)</button>
+          <button id="btnViewPreview" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Live Reader Preview</button>
+        </div>
+        <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-2">
+          <span id="adocStatsBadge">0 lines &bull; 0 words</span>
+        </div>
+      </div>
+
+      <!-- Raw AsciiDoc Textarea -->
+      <div id="sourceViewWrap" class="flex-1 flex flex-col min-h-[520px] max-h-[calc(100vh-175px)]">
+        <textarea id="adocOutput" readonly spellcheck="false" class="w-full flex-1 p-4 font-mono text-xs leading-relaxed bg-slate-950 text-emerald-300 focus:outline-none resize-none overflow-y-auto"></textarea>
+      </div>
+
+      <!-- Rendered HTML Preview of the AsciiDoc -->
+      <div id="previewViewWrap" class="hidden flex-1 p-5 overflow-y-auto min-h-[520px] max-h-[calc(100vh-175px)] adoc-preview text-sm bg-white dark:bg-forge-900"></div>
+    </section>
+
+  </main>
+
+  <script>
+    /***************************************************************************
+     * WARFORGE // PARAMETRIC TABLETOP WARGAME RULESET & ASCIIDOC COMPILER
+     * Standards-compliant vanilla ES6+ JavaScript, zero external runtime deps.
+     ***************************************************************************/
+
+    // =========================================================================
+    // 1. AMERICAN (Merriam-Webster) vs BRITISH (Oxford Concise) LEXICON
+    // =========================================================================
+    const DIALECT_PAIRS = [
+      ['Armor', 'Armour'],
+      ['armor', 'armour'],
+      ['ARMOR', 'ARMOUR'],
+      ['Maneuver', 'Manoeuvre'],
+      ['maneuver', 'manoeuvre'],
+      ['MANEUVER', 'MANOEUVRE'],
+      ['Center', 'Centre'],
+      ['center', 'centre'],
+      ['CENTER', 'CENTRE'],
+      ['Centimeter', 'Centimetre'],
+      ['centimeter', 'centimetre'],
+      ['Meter', 'Metre'],
+      ['meter', 'metre'],
+      ['Defense', 'Defence'],
+      ['defense', 'defence'],
+      ['DEFENSE', 'DEFENCE'],
+      ['Offense', 'Offence'],
+      ['offense', 'offence'],
+      ['Caliber', 'Calibre'],
+      ['caliber', 'calibre'],
+      ['Color', 'Colour'],
+      ['color', 'colour'],
+      ['Honor', 'Honour'],
+      ['honor', 'honour'],
+      ['Valor', 'Valour'],
+      ['valor', 'valour'],
+      ['Behavior', 'Behaviour'],
+      ['behavior', 'behaviour'],
+      ['Favor', 'Favour'],
+      ['favor', 'favour'],
+      ['Vaporize', 'Vapourise'],
+      ['vaporize', 'vapourise'],
+      ['Immobilize', 'Immobilise'],
+      ['immobilize', 'immobilise'],
+      ['Neutralize', 'Neutralise'],
+      ['neutralize', 'neutralise'],
+      ['Organize', 'Organise'],
+      ['organize', 'organise'],
+      ['Standardize', 'Standardise'],
+      ['standardize', 'standardise'],
+      ['Recognize', 'Recognise'],
+      ['recognize', 'recognise'],
+      ['Penalize', 'Penalise'],
+      ['penalize', 'penalise'],
+      ['Gray', 'Grey'],
+      ['gray', 'grey']
+    ];
+
+    /**
+     * Localizes any string into either US (Merriam-Webster) or UK (Oxford Concise)
+     * spelling while preserving case boundaries.
+     */
+    function localizeSpelling(text, dialect) {
+      if (!text) return '';
+      let out = String(text);
+      for (const [us, uk] of DIALECT_PAIRS) {
+        if (dialect === 'UK') {
+          const regex = new RegExp(`\\b${us}(s|ed|ing)?\\b`, 'g');
+          out = out.replace(regex, (_, suffix) => {
+            if (!suffix) return uk;
+            // Handle maneuvered -> manoeuvred, immobilized -> immobilised
+            if (uk.endsWith('e') && (suffix === 'ed' || suffix === 'ing')) {
+              return uk.slice(0, -1) + suffix;
+            }
+            return uk + suffix;
+          });
+        } else {
+          const regex = new RegExp(`\\b${uk}(s|ed|ing)?\\b`, 'g');
+          out = out.replace(regex, (_, suffix) => {
+            if (!suffix) return us;
+            if (us.endsWith('e') && (suffix === 'ed' || suffix === 'ing')) {
+              return us.slice(0, -1) + suffix;
+            }
+            return us + suffix;
+          });
+        }
+      }
+      return out;
+    }
+
+    /**
+     * Helper to return RFC 2119 normative keyword or conversational equivalent
+     * based on state.meta.rfc2119 toggle.
+     */
+    function kw(rfcWord, plainWord) {
+      return state.meta.rfc2119 ? rfcWord : plainWord;
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & REFERENCE PRESETS
+    // =========================================================================
+    function createDefaultState() {
+      return {
+        meta: {
+          title: 'IRON HORIZON: TACTICAL WARFARE',
+          subtitle: 'Concise Miniature Skirmish & Battle Ruleset',
+          author: 'Warforge Rules Committee',
+          version: '1.0.0',
+          genre: '28mm Grimdark Sci-Fi',
+          dialect: 'US',
+          rfc2119: true,
+          includeToc: true,
+          introBlurb: 'Iron Horizon is a deterministic-leaning, fast-play tabletop miniature wargame designed for decisive squad-level maneuver, brutal firefights, and nerve-testing close assaults across war-torn battlezones.'
+        },
+        spatial: {
+          unit: 'inches', // inches | cm | squares | hexes
+          premeasure: 'allowed', // allowed | forbidden | command
+          cellSize: '3"',
+          hexOrientation: 'flat-to-flat', // flat-to-flat | peak-to-peak
+          squareDiagonal: 'equal', // equal | alternating | orthogonal
+          tableSize: "4' x 4' (120cm x 120cm)",
+          deploymentDepth: 12,
+          losModel: 'true' // true | volumetric | gridcenter
+        },
+        dice: {
+          mode: 'single', // single | bell | pool
+          type: 'D6', // D4, D6, D8, D10, D12, D20, 2D6, 2D10, 3D6
+          direction: 'high', // high | low
+          defaultTN: 4,
+          tieBreaker: 'defender',
+          natOneFails: true,
+          natMaxSucceeds: true,
+          exploding: false,
+          critHitEnabled: true,
+          critHitEffect: 'Inflicts +1 Armor Piercing (AP) and bypasses Cover saves.',
+          critFailEnabled: true,
+          critFailEffect: 'Weapon jams or attack overextends, placing a Shaken token on the acting unit if rolling a follow-up 1.'
+        },
+        turns: {
+          structure: 'alt-unit', // igougo | alt-phase | alt-unit
+          shootIntoMelee: 'forbidden', // forbidden | random | penalty
+          phases: [
+            { id: 'start', name: 'Start of Turn / Command Phase', enabled: true, desc: 'Resolve ongoing hazard effects, rally Shaken units, and generate tactical command points.' },
+            { id: 'move', name: 'Movement Phase', enabled: true, desc: 'Advance, Sprint, Retreat, or declare Charge maneuvers across battlefield terrain.' },
+            { id: 'magic', name: 'Magic / Psionics Phase', enabled: true, desc: 'Channel arcane or psionic powers using willpower tests while risking feedback perils.' },
+            { id: 'shoot', name: 'Shooting Phase', enabled: true, desc: 'Declare eligible ranged targets within Line of Sight and weapon range, roll to hit, and resolve Armor saves.' },
+            { id: 'melee', name: 'Close Combat Phase', enabled: true, desc: 'Models in Base-to-Base engagement strike in Initiative order and determine combat resolution.' },
+            { id: 'morale', name: 'Morale & Nerve Phase', enabled: true, desc: 'Units that suffered 25%+ casualties or lost Close Combat test Nerve or suffer Retreat/Rout.' },
+            { id: 'end', name: 'End of Turn / Consolidation Phase', enabled: true, desc: 'Score tactical objectives, remove temporary tokens, and verify victory conditions.' }
+          ],
+          states: [
+            { name: 'Pinned / Shaken', enabled: true, effect: 'Suffers -1 to Hit rolls and cannot execute Sprint or Charge maneuvers until rallied.' },
+            { name: 'Knocked Down / Prone', enabled: true, effect: 'Halves Movement to stand up; attackers in Close Combat gain +1 to Hit against Prone models.' },
+            { name: 'Stunned / Unconscious', enabled: true, effect: 'Model cannot act or contest objectives; Enemy models in Base-to-Base automatically take it Out of Action.' },
+            { name: 'Broken / Routed', enabled: true, effect: 'Unit makes an immediate compulsory fall-back move toward its own table edge and cannot shoot.' }
+          ]
+        },
+        characteristics: [
+          { name: 'Movement', mnemonic: 'M', base: 6, weight: 1.5, desc: 'Maximum distance the model traverses during a standard Move action.' },
+          { name: 'Weapon Skill', mnemonic: 'WS', base: 4, weight: 2.0, desc: 'Close-quarters martial accuracy and parry defense rating.' },
+          { name: 'Ballistic Skill', mnemonic: 'BS', base: 4, weight: 2.0, desc: 'Marksmanship and ranged targeting proficiency.' },
+          { name: 'Strength', mnemonic: 'S', base: 3, weight: 2.0, desc: 'Physical brawn applied to melee damage and heavy weapon handling.' },
+          { name: 'Toughness', mnemonic: 'T', base: 3, weight: 2.5, desc: 'Physical resilience against incoming kinetic and energy trauma.' },
+          { name: 'Wounds', mnemonic: 'W', base: 1, weight: 5.0, desc: 'Damage points a model sustains before being removed or incapacitated.' },
+          { name: 'Initiative', mnemonic: 'I', base: 3, weight: 1.0, desc: 'Reaction speed determining strike priority in Close Combat.' },
+          { name: 'Leadership', mnemonic: 'Ld', base: 7, weight: 1.5, desc: 'Discipline, morale resolve, and psychic willpower.' },
+          { name: 'Armor Save', mnemonic: 'Sv', base: 5, weight: 2.0, desc: 'Protective plating threshold rolled to negate suffered wounds.' }
+        ],
+        unitTypes: [
+          { name: 'Character / Hero', models: '1', baseShape: 'Round', baseSize: '32mm', formation: 'Independent Skirmisher (3" Command Aura)', costMult: 1.5 },
+          { name: 'Infantry', models: '5–10', baseShape: 'Round', baseSize: '25mm', formation: 'Skirmish Coherency (2" horizontal spacing)', costMult: 1.0 },
+          { name: 'Cavalry / Bikes', models: '3–6', baseShape: 'Oval', baseSize: '60x35mm', formation: 'Loose Squadron (2" spacing, Swift Stride)', costMult: 1.35 },
+          { name: 'War Machine / Artillery', models: '1 Engine + 3 Crew', baseShape: 'Round', baseSize: '60mm', formation: 'Emplaced Battery (Crew within 1" of carriage)', costMult: 1.6 },
+          { name: 'Monster / Walker', models: '1', baseShape: 'Oval', baseSize: '90x52mm', formation: 'Single Towering Entity (Causes Fear, Terror)', costMult: 1.8 }
+        ],
+        weapons: [
+          { name: 'Combat Blade & Sidearm', category: 'Melee', range: 'Base', attacks: '2', power: 'User S', traits: 'Parry', pts: 2 },
+          { name: 'Assault Carbine', category: 'Ranged', range: '24', attacks: '2', power: 'S4', traits: 'Rapid Fire', pts: 4 },
+          { name: 'Plasma Lance', category: 'Ranged', range: '30', attacks: '1', power: 'S7', traits: 'Armor Piercing (2), Overheat', pts: 10 },
+          { name: 'Heavy Flamer', category: 'Ranged', range: 'Template', attacks: 'Auto', power: 'S5', traits: 'Flame Template, Ignores Cover', pts: 12 },
+          { name: 'Siege Mortar', category: 'Artillery', range: '48', attacks: '1', power: 'S6', traits: 'Large Blast, Indirect, Cumbersome', pts: 18 }
+        ],
+        templates: {
+          enabled: true,
+          flame: true,
+          smallBlast: true,
+          largeBlast: true,
+          scatter: true
+        },
+        traits: [
+          { name: 'Armor Piercing (X)', desc: 'Worsens the target model’s Armor Save roll by X points.' },
+          { name: 'Rapid Fire', desc: 'Doubles the weapon’s Attacks characteristic when targeting enemies within half maximum range.' },
+          { name: 'Cumbersome', desc: 'A unit equipped with this weapon cannot fire it during the same activation in which it Moved.' },
+          { name: 'Ignores Cover', desc: 'Target models gain no defensive modifier or save bonus from terrain cover against this attack.' },
+          { name: 'Indirect', desc: 'May target enemy units without direct Line of Sight provided a friendly spotter has Line of Sight, suffering a -1 accuracy modifier.' }
+        ],
+        scenarios: {
+          gameLength: 'Fixed 6 Rounds',
+          reinforcements: 'reserves_roll',
+          list: [
+            {
+              name: 'Scenario 1: Relic Seizure (Center Control)',
+              deployment: 'Opposing Long Table Edges (Standard Deployment Depth)',
+              objectives: 'Place 3 Objective Markers along the centerline: one at the exact battlefield center and two equidistant 12 units toward each flank.',
+              victory: 'At the end of each Round from Round 2 onward, score 1 Victory Point per controlled Objective (2 VP for the center relic).'
+            },
+            {
+              name: 'Scenario 2: Breakthrough & Supply Sabotage',
+              deployment: 'Diagonal Quarters with 9-unit Neutral Buffer',
+              objectives: 'Each commander places 2 Supply Caches inside their own territory (at least 6 units outside their deployment edge).',
+              victory: 'Score 3 Victory Points for destroying an enemy Supply Cache and 2 Victory Points for each friendly unit wholly inside the enemy deployment zone at game end.'
+            }
+          ]
+        },
+        factions: [
+          {
+            name: 'Aegis Solar Directorate',
+            lore: 'Disciplined orbital shock regiments clad in carapace armor, fighting in interlocking fire-teams.',
+            doctrine: 'Disciplined Volley: Stationary Infantry units re-roll natural 1s during the Shooting Phase and gain +1 Leadership against Morale checks.'
+          },
+          {
+            name: 'Ironmaw Ravagers',
+            lore: 'Brutal cyber-augmented raiders who overwhelm defensive lines through ferocious momentum and close assault.',
+            doctrine: 'Bloodied Charge: Units add +1 unit to Charge distance and gain +1 Strength during the first round of Close Combat.'
+          }
+        ],
+        calculator: {
+          includeAppendix: true,
+          sampleUnits: [
+            {
+              name: 'Directorate Shock Troopers',
+              unitType: 'Infantry',
+              models: 5,
+              stats: { M: 6, WS: 4, BS: 4, S: 3, T: 3, W: 1, I: 3, Ld: 8, Sv: 4 },
+              weapons: ['Assault Carbine', 'Combat Blade & Sidearm'],
+              perModelPts: 16,
+              totalPts: 80
+            },
+            {
+              name: 'Ravager Iron-Lord',
+              unitType: 'Character / Hero',
+              models: 1,
+              stats: { M: 6, WS: 5, BS: 4, S: 4, T: 4, W: 3, I: 5, Ld: 9, Sv: 3 },
+              weapons: ['Plasma Lance', 'Combat Blade & Sidearm'],
+              perModelPts: 64,
+              totalPts: 64
+            }
+          ]
+        }
+      };
+    }
+
+    // Reference Presets inspired by classic tabletop wargames
+    const PRESETS = {
+      grimdark3e: () => {
+        const s = createDefaultState();
+        s.meta.title = 'ASHEN SECTOR 3000';
+        s.meta.subtitle = 'Grimdark Platoon & Warband Wargame Rules';
+        s.meta.dialect = 'UK';
+        s.spatial.unit = 'inches';
+        s.spatial.premeasure = 'forbidden';
+        s.spatial.tableSize = "6' x 4' (180cm x 120cm)";
+        s.spatial.deploymentDepth = 12;
+        s.dice.mode = 'single';
+        s.dice.type = 'D6';
+        s.dice.direction = 'high';
+        s.turns.structure = 'igougo';
+        s.turns.shootIntoMelee = 'forbidden';
+        return s;
+      },
+      rankflank: () => {
+        const s = createDefaultState();
+        s.meta.title = 'BANNERS OF SOVEREIGNTY';
+        s.meta.subtitle = 'Massed Rank-and-Flank Fantasy Regiment Rules';
+        s.meta.genre = '28mm High Fantasy';
+        s.meta.dialect = 'UK';
+        s.meta.introBlurb = 'Banners of Sovereignty pits massed regiments of ranked infantry, wheeling heavy cavalry, and arcane war engines across sweeping fantasy battlefields where flank charges and Nerve decide the day.';
+        s.spatial.unit = 'inches';
+        s.spatial.premeasure = 'allowed';
+        s.spatial.tableSize = "6' x 4' (180cm x 120cm)";
+        s.dice.mode = 'single';
+        s.dice.type = 'D6';
+        s.dice.direction = 'high';
+        s.turns.structure = 'igougo';
+        s.turns.shootIntoMelee = 'forbidden';
+        s.unitTypes = [
+          { name: 'Hero / General', models: '1', baseShape: 'Square', baseSize: '20x20mm', formation: 'Individual or Joined to Regiment', costMult: 1.4 },
+          { name: 'Infantry Regiment', models: '20 (5x4 Ranks)', baseShape: 'Square', baseSize: '20x20mm', formation: 'Rank-and-File Movement Tray (Base-to-Base)', costMult: 1.0 },
+          { name: 'Heavy Cavalry', models: '10 (5x2 Ranks)', baseShape: 'Rectangular', baseSize: '25x50mm', formation: 'Ranked Squadron Tray (+1 Crush on Charge)', costMult: 1.5 },
+          { name: 'War Engine', models: '1 Machine + Crew', baseShape: 'Square', baseSize: '50x50mm', formation: 'Artillery Footprint (Pivot in place)', costMult: 1.6 },
+          { name: 'Titan / Monster', models: '1', baseShape: 'Rectangular', baseSize: '50x100mm', formation: 'Monstrous Base (90-degree front arc)', costMult: 1.9 }
+        ];
+        return s;
+      },
+      cubezone: () => {
+        const s = createDefaultState();
+        s.meta.title = 'CONTAINMENT PROTOCOL: ZERO';
+        s.meta.subtitle = '3D Cube-Grid Tactical Sci-Fi Skirmish';
+        s.meta.genre = 'Hard Sci-Fi Tactical';
+        s.meta.dialect = 'US';
+        s.meta.introBlurb = 'Fast, ruler-free sci-fi strike team combat using 3-inch tactical cubes for instant movement, vertical elevation, and exploding dice pool clashes.';
+        s.spatial.unit = 'squares';
+        s.spatial.cellSize = '3"';
+        s.spatial.squareDiagonal = 'equal';
+        s.spatial.premeasure = 'allowed';
+        s.spatial.tableSize = "2' x 2' (60cm x 60cm / 8x8 Grid)";
+        s.spatial.deploymentDepth = 1;
+        s.spatial.losModel = 'true';
+        s.dice.mode = 'pool';
+        s.dice.type = 'D8';
+        s.dice.direction = 'high';
+        s.dice.defaultTN = 5;
+        s.dice.exploding = true;
+        s.turns.structure = 'alt-unit';
+        s.turns.shootIntoMelee = 'penalty';
+        s.templates.enabled = true;
+        return s;
+      },
+      wizardband: () => {
+        const s = createDefaultState();
+        s.meta.title = 'RUINS OF THE ASTRAL CROWN';
+        s.meta.subtitle = 'D20 Wizard & Crew Relic-Hunting Skirmish';
+        s.meta.genre = '28mm Dark Fantasy Skirmish';
+        s.meta.dialect = 'US';
+        s.meta.introBlurb = 'Rival spellcasters, captains, and their hired henchmen brave frozen ruins and derelict vaults in search of ancient relics using high-variance D20 contested rolls.';
+        s.spatial.unit = 'inches';
+        s.spatial.premeasure = 'allowed';
+        s.spatial.tableSize = "3' x 3' (90cm x 90cm)";
+        s.spatial.deploymentDepth = 6;
+        s.dice.mode = 'single';
+        s.dice.type = 'D20';
+        s.dice.direction = 'high';
+        s.dice.defaultTN = 12;
+        s.dice.critHitEnabled = true;
+        s.dice.critHitEffect = 'Natural 20 deals +5 bonus damage and cannot be negated by Armor.';
+        s.turns.structure = 'alt-phase';
+        s.turns.shootIntoMelee = 'random';
+        s.characteristics = [
+          { name: 'Move', mnemonic: 'M', base: 6, weight: 2.0, desc: 'Movement allowance in inches per activation.' },
+          { name: 'Fight', mnemonic: 'F', base: 2, weight: 4.0, desc: 'Modifier added to D20 rolls in Close Combat and Defense.' },
+          { name: 'Shoot', mnemonic: 'Sh', base: 1, weight: 4.0, desc: 'Modifier added to D20 ranged attack rolls.' },
+          { name: 'Armor', mnemonic: 'Ar', base: 10, weight: 3.0, desc: 'Target threshold subtracted from winning attack totals to compute damage.' },
+          { name: 'Will', mnemonic: 'W', base: 2, weight: 3.0, desc: 'Bonus added to spellcasting, psionics, and morale resistance.' },
+          { name: 'Health', mnemonic: 'H', base: 12, weight: 1.5, desc: 'Vitality pool reduced by incoming net damage.' }
+        ];
+        return s;
+      },
+      battlesystem: () => {
+        const s = createDefaultState();
+        s.meta.title = 'GRAND COMMAND: REALMS AT WAR';
+        s.meta.subtitle = 'Mass Fantasy Hex/Inch Command & Morale Rules';
+        s.meta.genre = '15mm Mass Fantasy';
+        s.meta.dialect = 'US';
+        s.spatial.unit = 'hexes';
+        s.spatial.cellSize = '2"';
+        s.spatial.hexOrientation = 'flat-to-flat';
+        s.spatial.premeasure = 'command';
+        s.spatial.tableSize = "6' x 4' (180cm x 120cm)";
+        s.spatial.deploymentDepth = 5;
+        s.dice.mode = 'bell';
+        s.dice.type = '2D6';
+        s.dice.direction = 'low';
+        s.dice.defaultTN = 7;
+        s.turns.structure = 'alt-phase';
+        return s;
+      }
+    };
+
+    let state = createDefaultState();
+    let activeView = 'source'; // 'source' | 'preview'
+
+    // =========================================================================
+    // 3. UI TOAST HELPER (NO alert() OR confirm())
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const borderColors = {
+        info: 'border-amber-500 bg-slate-900 text-slate-100',
+        success: 'border-emerald-500 bg-slate-900 text-emerald-300',
+        error: 'border-rose-500 bg-slate-900 text-rose-300'
+      };
+      el.className = `pointer-events-auto px-3.5 py-2 rounded-lg border-l-4 shadow-lg text-xs font-medium transition-all duration-300 ${borderColors[type] || borderColors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 4. POINT COST CALCULATOR ENGINE
+    // =========================================================================
+    function calculateModelPoints(statMap, unitTypeName, equippedWeaponNames) {
+      let statSum = 0;
+      for (const c of state.characteristics) {
+        const val = Number(statMap[c.mnemonic] ?? c.base);
+        // If characteristic is "Armor Save" where lower might be better (e.g. 3+ vs 5+), we treat direct value * weight consistently so designer has transparent linear formula
+        statSum += Math.max(0, val * Number(c.weight));
+      }
+      const unitObj = state.unitTypes.find(u => u.name === unitTypeName) || { costMult: 1.0 };
+      const mult = Number(unitObj.costMult) || 1.0;
+
+      let weaponPts = 0;
+      for (const wName of equippedWeaponNames) {
+        const w = state.weapons.find(x => x.name === wName);
+        if (w) weaponPts += Number(w.pts) || 0;
+      }
+
+      // Base scaled down by 0.25 so standard profiles land around ~10-25 pts/model
+      const rawPerModel = (statSum * 0.25 * mult) + weaponPts;
+      return {
+        statComponent: +(statSum * 0.25).toFixed(1),
+        mult,
+        weaponPts,
+        perModel: Math.max(1, Math.round(rawPerModel))
+      };
+    }
+
+    // =========================================================================
+    // 5. ASCIIDOC (.adoc) COMPILER ENGINE
+    // =========================================================================
+    function unitLabel(plural = true) {
+      const u = state.spatial.unit;
+      if (u === 'inches') return plural ? 'inches (")' : 'inch (")';
+      if (u === 'cm') return plural ? 'centimeters (cm)' : 'centimeter (cm)';
+      if (u === 'squares') return plural ? 'Squares' : 'Square';
+      if (u === 'hexes') return plural ? 'Hexes' : 'Hex';
+      return 'units';
+    }
+
+    function shortDist(val) {
+      const u = state.spatial.unit;
+      if (u === 'inches') return `${val}"`;
+      if (u === 'cm') return `${val}cm`;
+      if (u === 'squares') return `${val} ${Number(val) === 1 ? 'Square' : 'Squares'}`;
+      if (u === 'hexes') return `${val} ${Number(val) === 1 ? 'Hex' : 'Hexes'}`;
+      return `${val}`;
+    }
+
+    function dieMaxFace(dieStr) {
+      const map = { D4: 4, D6: 6, D8: 8, D10: 10, D12: 12, D20: 20, '2D6': 12, '2D10': 20, '3D6': 18 };
+      return map[dieStr] || 6;
+    }
+
+    function dieMinFace(dieStr) {
+      if (dieStr === '2D6' || dieStr === '2D10') return 2;
+      if (dieStr === '3D6') return 3;
+      return 1;
+    }
+
+    function generateAsciiDoc() {
+      const d = state.meta.dialect;
+      const lines = [];
+      const push = (str = '') => lines.push(str);
+
+      // --- Document Header ---
+      push(`= ${state.meta.title}${state.meta.subtitle ? ': ' + state.meta.subtitle : ''}`);
+      push(`${state.meta.author || 'Anonymous Designer'}`);
+      push(`v${state.meta.version || '1.0'}, ${new Date().toISOString().slice(0, 10)}`);
+      if (state.meta.includeToc) {
+        push(`:toc: left`);
+        push(`:toclevels: 3`);
+        push(`:sectnums:`);
+      }
+      push(`:icons: font`);
+      push(`:genre: ${state.meta.genre}`);
+      push(`:dialect: ${d === 'UK' ? 'British English (Oxford Concise)' : 'American English (Merriam-Webster Collegiate)'}`);
+      push('');
+
+      // --- CHAPTER 1: INTRODUCTION ---
+      push(`== Introduction`);
+      push('');
+      push(state.meta.introBlurb);
+      push('');
+      push(`*Genre & Scale:* ${state.meta.genre} +`);
+      push(`*Orthography Standard:* ${d === 'UK' ? 'British English (Oxford Concise Spelling)' : 'American English (Merriam-Webster Collegiate Spelling)'}`);
+      push('');
+
+      if (state.meta.rfc2119) {
+        push(`=== Normative Conventions (RFC 2119 Precision)`);
+        push('');
+        push(`The key words *MUST*, *MUST NOT*, *REQUIRED*, *SHALL*, *SHALL NOT*, *SHOULD*, *SHOULD NOT*, *RECOMMENDED*, *MAY*, and *OPTIONAL* in this ruleset are to be interpreted strictly as described in IETF RFC 2119:`);
+        push('');
+        push(`* *MUST / REQUIRED / SHALL*: Defines an absolute mandatory rule requirement.`);
+        push(`* *MUST NOT / SHALL NOT*: Defines an absolute prohibition under the rules.`);
+        push(`* *SHOULD / RECOMMENDED*: Indicates a standard convention that ought to be followed unless a scenario or faction rule explicitly states otherwise.`);
+        push(`* *MAY / OPTIONAL*: Indicates a discretionary tactical choice available to a player.`);
+        push('');
+      }
+
+      // What Players Need (Dynamically computed)
+      push(`=== What Players Need to Play`);
+      push('');
+      push(`Before commencing a battle, participating commanders ${kw('MUST', 'need to')} assemble the following equipment:`);
+      push('');
+      push(`* *Miniatures:* Assembled miniature forces organized into eligible Unit Categories defined in this ruleset.`);
+      push(`* *Battlefield Surface:* A flat playing surface measuring *${state.spatial.tableSize}* furnished with tactical terrain features.`);
+      if (state.spatial.unit === 'inches') {
+        push(`* *Measuring Tools:* Retractable tape measures or range sticks graduated in *inches (")*.`);
+      } else if (state.spatial.unit === 'cm') {
+        push(`* *Measuring Tools:* Retractable tape measures or rulers graduated in *centimeters (cm)*.`);
+      } else if (state.spatial.unit === 'squares') {
+        push(`* *Tactical Square Grid:* A playing mat or modular board marked with *${state.spatial.cellSize} Squares* (no linear ruler measurement is ${kw('REQUIRED', 'needed')} during standard play).`);
+      } else if (state.spatial.unit === 'hexes') {
+        push(`* *Hexagonal Battle Grid:* A playing mat marked with *${state.spatial.cellSize} Hexes* measured *${state.spatial.hexOrientation === 'flat-to-flat' ? 'Flat-to-Flat (edge to opposite parallel edge)' : 'Peak-to-Peak (vertex to opposite vertex)'}*.`);
+      }
+      push(`* *Polyhedral Dice:* A supply of *${state.dice.type}* dice${state.dice.mode === 'pool' ? ' (at least 10–15 dice per player for Dice Pool checks)' : ' (at least 6–10 dice per player)'}.`);
+      if (state.templates.enabled) {
+        const activeTpls = [];
+        if (state.templates.flame) activeTpls.push('Flame/Teardrop Template');
+        if (state.templates.smallBlast) activeTpls.push('Small Blast Marker');
+        if (state.templates.largeBlast) activeTpls.push('Large Ordnance Blast Marker');
+        if (activeTpls.length > 0) {
+          push(`* *Weapon Templates:* ${activeTpls.join(', ')}${state.templates.scatter ? ', plus a directional Scatter indicator' : ''}.`);
+        }
+      }
+      const enabledStates = state.turns.states.filter(s => s.enabled);
+      if (enabledStates.length > 0) {
+        push(`* *Status & Wound Markers:* Tokens or micro-dice to track Wounds, Objective control, and tactical Unit States (${enabledStates.map(s => s.name).join(', ')}).`);
+      }
+      push(`* *Army Roster Sheets:* Printed or digital force rosters recording unit Characteristic Profiles, weapon loadouts, and Point Costs.`);
+      push('');
+
+      // Core Terminology Glossary
+      push(`=== Core Wargaming Terminology`);
+      push('');
+      push(`Model:: A single physical miniature mounted on its designated base. Models ${kw('MUST NOT', 'cannot')} overlap bases unless a special rule explicitly permits it.`);
+      push(`Unit:: One or more Models operating together as a single tactical formation under a shared Characteristic Profile.`);
+      push(`Unit Coherency:: Multi-model units ${kw('MUST', 'must')} maintain formation spacing at the conclusion of every movement action. Any model out of coherency ${kw('MUST', 'must')} move purely to restore coherency on its next activation.`);
+      push(`Base-to-Base (BtB) Contact:: Two models whose physical bases touch directly${state.spatial.unit === 'squares' || state.spatial.unit === 'hexes' ? ' (or occupy the same/adjacent engaged grid cell as specified in Close Combat)' : ''}, signifying melee engagement.`);
+      if (state.spatial.losModel === 'true') {
+        push(`Line of Sight (LoS):: Determined via *True Line of Sight*. A player stoops behind the acting model's head to verify whether an unobstructed sightline reaches the target model's body (ignoring weapons, banners, and scenic base overhangs).`);
+      } else if (state.spatial.losModel === 'volumetric') {
+        push(`Line of Sight (LoS):: Determined via *Volumetric Base Cylinders*. Each unit category projects an abstract 3D cylinder above its base; an unobstructed straight line between cylinders establishes LoS.`);
+      } else {
+        push(`Line of Sight (LoS):: Determined via *Grid Center-to-Center Ray*. Trace an imaginary straight line from the center of the origin ${unitLabel(false)} to the center of the target ${unitLabel(false)}. If the line touches blocking terrain edges, LoS is obstructed.`);
+      }
+      push(`Natural / Unmodified Roll:: The raw number showing on the die (or sum of dice) *before* applying any situational, weapon, or characteristic modifiers.`);
+      push('');
+
+      // --- CHAPTER 2: MEASUREMENT & BATTLEFIELD GEOMETRY ---
+      push(`== Spatial Measurement & Battlefield Geometry`);
+      push('');
+      push(`=== Unit of Measure`);
+      push('');
+      if (state.spatial.unit === 'inches' || state.spatial.unit === 'cm') {
+        push(`All distances—including Movement, Weapon Range, Command Auras, and Coherency—${kw('SHALL', 'are to')} be measured in *${unitLabel(true)}* from the closest edge of the acting model's base to the closest edge of the destination or target model's base.`);
+      } else if (state.spatial.unit === 'squares') {
+        push(`All spatial movement and weapon ranges ${kw('SHALL', 'are to')} be counted in discrete *Grid Squares*, where each Square represents a physical footprint of *${state.spatial.cellSize}*.`);
+        push('');
+        if (state.spatial.squareDiagonal === 'equal') {
+          push(`* *Diagonal Movement:* Moving or counting range diagonally into an adjacent corner-touching Square costs *1 Square*, identical to orthogonal movement.`);
+        } else if (state.spatial.squareDiagonal === 'alternating') {
+          push(`* *Diagonal Movement:* Moving diagonally uses the *1-2-1-2 alternating rule* (the first diagonal step costs 1 Square, the second costs 2 Squares, and so forth).`);
+        } else {
+          push(`* *Diagonal Movement:* Diagonal movement across corner vertices is *${kw('MUST NOT', 'not')} permitted*; all movement and range counting ${kw('MUST', 'must')} proceed orthogonally.`);
+        }
+      } else if (state.spatial.unit === 'hexes') {
+        push(`All movement and weapon ranges ${kw('SHALL', 'are to')} be counted in *Hexes*, with each Hex standardized at *${state.spatial.cellSize}* measured *${state.spatial.hexOrientation === 'flat-to-flat' ? 'Flat-to-Flat' : 'Peak-to-Peak'}*. Distance between two models equals the shortest contiguous chain of Hexes connecting them.`);
+      }
+      push('');
+
+      push(`=== Pre-Measuring Policy`);
+      push('');
+      if (state.spatial.premeasure === 'allowed') {
+        push(`*Open Pre-Measuring:* Players *${kw('MAY', ' are permitted to')}* measure any distance across the battlefield at any time before declaring actions, targets, or maneuvers, ${kw('REQUIRED', 'provided')} they do not physically displace models on the table.`);
+      } else if (state.spatial.premeasure === 'forbidden') {
+        push(`*Strict No Pre-Measuring:* Players *${kw('MUST NOT', 'are forbidden to')}* measure distances prior to committing to an action. A commander ${kw('MUST', 'must')} declare the acting unit, action type (such as Charge or Shooting), and intended target *before* placing any measuring device on the table. If the measured range falls short, the shot misses or the charge fails per phase rules.`);
+      } else {
+        push(`*Command-Restricted Pre-Measuring:* Pre-measuring is generally *${kw('MUST NOT', 'not')} permitted*, EXCEPT that an active unit within *${shortDist(6)}* of a friendly Character/Leader *${kw('MAY', 'can')}* pre-measure ranges from that unit prior to declaring targets.`);
+      }
+      push('');
+
+      // --- CHAPTER 3: DICE & RESOLUTION MECHANICS ---
+      push(`== Dice & Resolution Mechanics`);
+      push('');
+      const maxF = dieMaxFace(state.dice.type);
+      const minF = dieMinFace(state.dice.type);
+
+      if (state.dice.mode === 'single') {
+        push(`Standard tests and combat checks use a single *${state.dice.type}* (producing results from ${minF} to ${maxF}).`);
+      } else if (state.dice.mode === 'bell') {
+        push(`Standard tests and combat checks roll *${state.dice.type}* and sum the faces together, generating a probability bell curve ranging from *${minF}* to *${maxF}* (centered around ${Math.round((minF + maxF) / 2)}).`);
+      } else {
+        push(`Tests use a *${state.dice.type} Dice Pool*. The acting player gathers a number of *${state.dice.type}* dice equal to the relevant Attack or Characteristic rating, rolls them simultaneously, and counts each individual die that achieves the Target Number as *1 Success*.`);
+      }
+      push('');
+
+      if (state.dice.direction === 'high') {
+        push(`* *Roll High System:* A roll succeeds when the final modified result is *equal to or greater than (>=)* the applicable Target Number (default Target Number: *${state.dice.defaultTN}+*). Higher modifiers (+1, +2) improve the roll.`);
+      } else {
+        push(`* *Roll Low (Roll-Under) System:* A roll succeeds when the final modified result is *equal to or less than (<=)* the model's relevant Characteristic or Target Number (default baseline: *${state.dice.defaultTN} or lower*).`);
+      }
+
+      // Opposed tie breaker
+      if (state.dice.tieBreaker === 'defender') {
+        push(`* *Opposed Checks & Ties:* Whenever two units make an opposed roll, exact ties ${kw('SHALL', 'are')} always be awarded to the *Defender / Passive Unit*.`);
+      } else if (state.dice.tieBreaker === 'attacker') {
+        push(`* *Opposed Checks & Ties:* Whenever two units make an opposed roll, exact ties ${kw('SHALL', 'are')} be awarded to the *Active / Attacking Unit*.`);
+      } else {
+        push(`* *Opposed Checks & Ties:* Exact ties on opposed checks result in an immediate *re-roll* until a decisive margin is achieved.`);
+      }
+
+      if (state.dice.natOneFails) {
+        push(`* *Automatic Minimum Failure:* An unmodified natural roll of *${minF}* *${kw('MUST', 'will')}* always fail, regardless of any positive modifiers.`);
+      }
+      if (state.dice.natMaxSucceeds) {
+        push(`* *Automatic Maximum Success:* An unmodified natural roll of *${maxF}* *${kw('MUST', 'will')}* always succeed, regardless of negative modifiers.`);
+      }
+      if (state.dice.exploding) {
+        push(`* *Exploding Dice:* Whenever an unmodified *${maxF}* is rolled, that die immediately *explodes*: record the result and roll an additional bonus die, continuing recursively if further maximums are rolled.`);
+      }
+      push('');
+
+      if (state.dice.critHitEnabled || state.dice.critFailEnabled) {
+        push(`=== Critical Bounds`);
+        push('');
+        if (state.dice.critHitEnabled) {
+          push(`* *Critical Hit (Natural ${maxF}):* ${state.dice.critHitEffect}`);
+        }
+        if (state.dice.critFailEnabled) {
+          push(`* *Critical Failure / Fumble (Natural ${minF}):* ${state.dice.critFailEffect}`);
+        }
+        push('');
+      }
+
+      // --- CHAPTER 4: CHARACTERISTICS & UNIT TYPES ---
+      push(`== Characteristic Profiles & Unit Categories`);
+      push('');
+      push(`=== Model Characteristic Profile`);
+      push('');
+      push(`Every unit in the game is defined by the following standardized Characteristic Profile. Each characteristic possesses a formal Proper Name and a concise Mnemonic used in stat tables:`);
+      push('');
+      push(`[cols="1,2,1,5", options="header"]`);
+      push(`|===`);
+      push(`|Mnemonic |Characteristic Name |Baseline |Rules Function`);
+      for (const c of state.characteristics) {
+        push(`|*${c.mnemonic}* |${c.name} |${c.base} |${c.desc}`);
+      }
+      push(`|===`);
+      push('');
+
+      push(`=== Unit Categories & Basing Specifications`);
+      push('');
+      push(`Models ${kw('MUST', 'must')} be mounted on the base geometry designated for their Unit Category unless both players mutually agree otherwise prior to deployment:`);
+      push('');
+      push(`[cols="2,1,2,3,1", options="header"]`);
+      push(`|===`);
+      push(`|Unit Category |Model Count |Base Shape & Size |Coherency & Formation Rule |Cost Mult`);
+      for (const u of state.unitTypes) {
+        push(`|*${u.name}* |${u.models} |${u.baseShape} (${u.baseSize}) |${u.formation} |x${u.costMult}`);
+      }
+      push(`|===`);
+      push('');
+
+      // --- CHAPTER 5: TURN SEQUENCE, PHASES & STATES ---
+      push(`== Activation, Turn Sequence & Unit States`);
+      push('');
+      push(`=== Battle Round Cadence`);
+      push('');
+      if (state.turns.structure === 'igougo') {
+        push(`The battle progresses in sequential *Battle Rounds* using a classic *Full-Turn (IGOUGO)* cadence:`);
+        push('');
+        push(`. *Player A's Turn:* The first player resolves every enabled Phase in sequential order across all eligible units in their army.`);
+        push(`. *Player B's Turn:* Once Player A concludes their final phase, Player B resolves every enabled Phase across their army.`);
+        push(`. *Advance Round Marker:* After both players complete their full turn, the Battle Round counter advances by 1.`);
+      } else if (state.turns.structure === 'alt-phase') {
+        push(`The battle progresses in *Alternating Phases* within each Battle Round:`);
+        push('');
+        push(`. At the start of each Battle Round, players roll off for *Initiative*.`);
+        push(`. For *Phase 1*, the Initiative holder resolves that phase with all eligible units, followed immediately by their opponent resolving *Phase 1*.`);
+        push(`. Play then advances to *Phase 2* in the same alternating manner until all active phases of the Battle Round are complete.`);
+      } else {
+        push(`The battle uses *Alternating Unit Activations*:`);
+        push('');
+        push(`. At the start of each Battle Round, players roll off for *Initiative*.`);
+        push(`. The active player selects *one (1)* unactivated friendly unit, resolves its full sequence of activation phases, and places an *Activated* marker beside it.`);
+        push(`. Control then passes to the opposing player, who activates *one (1)* of their unactivated units.`);
+        push(`. If one army has fewer unactivated units remaining, the player with remaining units continues activating one at a time until every unit on the battlefield has activated, completing the Battle Round.`);
+      }
+      push('');
+
+      push(`=== Phase Sequence`);
+      push('');
+      const enabledPhases = state.turns.phases.filter(p => p.enabled);
+      if (enabledPhases.length === 0) {
+        push(`NOTE: No discrete phases are currently enabled; units resolve actions freely during activation.`);
+      } else {
+        enabledPhases.forEach((p, idx) => {
+          push(`==== Phase ${idx + 1}: ${p.name}`);
+          push(`${p.desc}`);
+          if (p.id === 'shoot') {
+            push('');
+            if (state.turns.shootIntoMelee === 'forbidden') {
+              push(`* *Shooting Into Close Combat:* Units *${kw('MUST NOT', 'cannot')}* declare ranged attacks against enemy units currently locked in Base-to-Base Close Combat, nor ${kw('MAY', 'can')} engaged models fire ranged weapons (except Pistols against their immediate melee opponents).`);
+            } else if (state.turns.shootIntoMelee === 'random') {
+              push(`* *Shooting Into Close Combat (Randomized Fire):* Units *${kw('MAY', 'can')}* fire into an ongoing Close Combat, ${kw('REQUIRED', 'provided')} the shooter accepts friendly-fire risk. Before rolling to Hit, roll 1D6 per attack: on a 1–3, the shot targets a randomly selected friendly engaged model; on a 4–6, it targets the intended enemy.`);
+            } else {
+              push(`* *Shooting Into Close Combat (Penalized Precision):* Units *${kw('MAY', 'can')}* target enemies engaged in Close Combat at a *-2 Hit penalty*. Any unmodified roll of *${minF}* strikes an engaged friendly model instead.`);
+            }
+          }
+          push('');
+        });
+      }
+
+      // Unit States Beyond Alive/Dead
+      push(`=== Unit States & Tactical Conditions`);
+      push('');
+      if (enabledStates.length === 0) {
+        push(`Models operate under binary survivability: a model is either *Active* on the battlefield or *Slain* and removed as a casualty when reduced to 0 Wounds.`);
+      } else {
+        push(`Beyond remaining active or being removed as casualties, units and individual models ${kw('MAY', 'can')} acquire the following tactical states during combat:`);
+        push('');
+        for (const st of enabledStates) {
+          push(`* *${st.name}:* ${st.effect}`);
+        }
+      }
+      push('');
+
+      // --- CHAPTER 6: WEAPONS, SPECIAL RULES & TEMPLATES ---
+      push(`== Armory, Weapon Rules & Templates`);
+      push('');
+      push(`=== Standard Weapon Profiles`);
+      push('');
+      push(`[cols="2,1,1,1,1,3,1", options="header"]`);
+      push(`|===`);
+      push(`|Weapon Name |Type |Range |Attacks |Power |Special Rules |Cost`);
+      for (const w of state.weapons) {
+        const rngDisp = (w.range === 'Base' || w.range === 'Template' || isNaN(Number(w.range))) ? w.range : shortDist(w.range);
+        push(`|*${w.name}* |${w.category} |${rngDisp} |${w.attacks} |${w.power} |${w.traits || '—'} |${w.pts} pts`);
+      }
+      push(`|===`);
+      push('');
+
+      push(`=== Weapon Special Rules`);
+      push('');
+      for (const tr of state.traits) {
+        push(`${tr.name}:: ${tr.desc}`);
+      }
+      push('');
+
+      if (state.templates.enabled) {
+        push(`=== Area-of-Effect & Template Weapons`);
+        push('');
+        push(`Template weapons saturate an entire physical footprint rather than striking a single target point:`);
+        push('');
+        if (state.templates.flame) {
+          if (state.spatial.unit === 'squares' || state.spatial.unit === 'hexes') {
+            push(`* *Flame / Spray Template:* Covers a contiguous 3-${unitLabel(false)} spray cone originating adjacent to the firing model. Every model occupying those ${unitLabel(true)} suffers an automatic Hit.`);
+          } else {
+            push(`* *Flame / Teardrop Template:* Place the narrow tip touching the firing model's base and orient the wide end toward the target. Every model whose base lies wholly or partially beneath the template suffers an automatic Hit.`);
+          }
+        }
+        if (state.templates.smallBlast) {
+          push(`* *Small Blast:* Center the ${state.spatial.unit === 'squares' || state.spatial.unit === 'hexes' ? `3x3 ${unitLabel(false)} zone` : '3" diameter Blast Marker'} over the target model/cell. Roll to Hit; on success, all models touched by the marker are struck.`);
+        }
+        if (state.templates.largeBlast) {
+          push(`* *Large Ordnance Blast:* Center the ${state.spatial.unit === 'squares' || state.spatial.unit === 'hexes' ? `2-${unitLabel(false)} radius zone` : '5" diameter Blast Marker'} over the target point. Models wholly underneath suffer -1 to their Armor Save.`);
+        }
+        if (state.templates.scatter) {
+          push(`* *Scatter & Deviation:* If a Blast weapon fails its Hit roll, it *${kw('MUST', 'does')} not* vanish; instead, determine a random compass direction and shift the template center *1D6 ${unitLabel(true)}* in that direction before resolving hits against any models underneath.`);
+        }
+        push('');
+      }
+
+      // --- CHAPTER 7: SCENARIOS, DEPLOYMENT & REINFORCEMENTS ---
+      push(`== Scenarios, Deployment & Reinforcements`);
+      push('');
+      push(`* *Standard Battlefield Dimensions:* ${state.spatial.tableSize}`);
+      push(`* *Standard Deployment Zone Depth:* Up to *${shortDist(state.spatial.deploymentDepth)}* inward from the player's assigned table edge.`);
+      push(`* *Battle Duration:* ${state.scenarios.gameLength}.`);
+      push('');
+
+      push(`=== Reinforcements & Tactical Reserves`);
+      push('');
+      if (state.scenarios.reinforcements === 'reserves_roll') {
+        push(`A player *${kw('MAY', 'can')}* hold up to *50%* of their army's total Point value in *Tactical Reserves* during deployment. Starting at the beginning of *Battle Round 2*, roll a *${state.dice.type}* for each Reserve unit: on the upper half of the die (e.g., 4+ on D6, 11+ on D20), the unit enters wholly within ${shortDist(6)} of its friendly deployment board edge. All remaining Reserves arrive automatically at the start of Battle Round 4.`);
+      } else if (state.scenarios.reinforcements === 'flank_guaranteed') {
+        push(`Up to two non-War-Machine units *${kw('MAY', 'can')}* be assigned to *Flank March* prior to deployment. These units automatically arrive during the Movement Phase of Battle Round 2 or 3 along either neutral flank edge, at least ${shortDist(9)} away from enemy models.`);
+      } else {
+        push(`All forces in a player's roster *${kw('MUST', 'must')}* deploy onto the battlefield prior to Battle Round 1 unless a specific Faction Doctrine explicitly grants ambush or deep-deployment capabilities.`);
+      }
+      push('');
+
+      push(`=== Matched Play Missions`);
+      push('');
+      state.scenarios.list.forEach((sc) => {
+        push(`==== ${sc.name}`);
+        push(`* *Deployment Map:* ${sc.deployment}`);
+        push(`* *Objectives:* ${sc.objectives}`);
+        push(`* *Victory Conditions:* ${sc.victory}`);
+        push('');
+      });
+
+      // --- CHAPTER 8: FACTIONS & DOCTRINES ---
+      push(`== Factions & Army Doctrines`);
+      push('');
+      state.factions.forEach((f) => {
+        push(`=== ${f.name}`);
+        push(`${f.lore}`);
+        push('');
+        push(`[NOTE]`);
+        push(`====`);
+        push(`*Faction Doctrine — ${f.doctrine}*`);
+        push(`====`);
+        push('');
+      });
+
+      // --- CHAPTER 9 / APPENDIX: SAMPLE UNITS & POINT COST FORMULA ---
+      push(`== Sample Unit Profiles & Point Cost System`);
+      push('');
+      if (state.calculator.sampleUnits.length > 0) {
+        push(`=== Costed Reference Units`);
+        push('');
+        const statHeaders = state.characteristics.map(c => c.mnemonic).join(' |');
+        const colSpec = `3,2,1,${state.characteristics.map(() => '1').join(',')},3,1`;
+        push(`[cols="${colSpec}", options="header"]`);
+        push(`|===`);
+        push(`|Unit Name |Category |Models |${statHeaders} |Equipped Weapons |Total Pts`);
+        for (const su of state.calculator.sampleUnits) {
+          const statVals = state.characteristics.map(c => su.stats[c.mnemonic] ?? c.base).join(' |');
+          push(`|*${su.name}* |${su.unitType} |${su.models} |${statVals} |${(su.weapons || []).join(', ') || 'Unarmed'} |*${su.totalPts} pts* (${su.perModelPts}/mdl)`);
+        }
+        push(`|===`);
+        push('');
+      }
+
+      if (state.calculator.includeAppendix) {
+        push(`[appendix]`);
+        push(`== Parametric Unit Point-Costing Formula`);
+        push('');
+        push(`Game masters and players designing custom units ${kw('SHALL', 'can')} calculate balanced unit Point Costs using the deterministic Warforge linear-multiplier equation:`);
+        push('');
+        push(`----`);
+        push(`Base_Stat_Score = SUM( Characteristic_Value_i * Weight_i ) * 0.25`);
+        push(`Points_Per_Model = ROUND( (Base_Stat_Score * Unit_Category_Multiplier) + Equipped_Weapon_Points )`);
+        push(`Total_Unit_Cost  = Points_Per_Model * Model_Count`);
+        push(`----`);
+        push('');
+        push(`*Current Characteristic Weights:* ` + state.characteristics.map(c => `${c.mnemonic} = ${c.weight}`).join(', ') + `.`);
+        push('');
+      }
+
+      // Apply US or UK dialect transformation across the entire compiled AsciiDoc output
+      return localizeSpelling(lines.join('\n'), d);
+    }
+
+    // =========================================================================
+    // 6. LIGHTWEIGHT ASCIIDOC -> HTML PREVIEW PARSER
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function formatInlineAdoc(line) {
+      let s = escapeHtml(line);
+      // Bold *text*
+      s = s.replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
+      // Monospace `text`
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      // Hard line break " +"
+      s = s.replace(/\s\+$/g, '<br/>');
+      return s;
+    }
+
+    function renderAdocPreview(adocText) {
+      const lines = adocText.split('\n');
+      const html = [];
+      let inTable = false;
+      let tableHeaderExpected = false;
+      let inCodeBlock = false;
+      let inAdmonition = false;
+      let inUList = false;
+      let inOList = false;
+
+      const closeLists = () => {
+        if (inUList) { html.push('</ul>'); inUList = false; }
+        if (inOList) { html.push('</ol>'); inOList = false; }
+      };
+
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
+        const trimmed = raw.trim();
+
+        // Code block ----
+        if (trimmed === '----') {
+          closeLists();
+          if (!inCodeBlock) {
+            html.push('<pre class="p-3 rounded-lg bg-slate-900 text-emerald-300 font-mono text-xs overflow-x-auto my-2">');
+            inCodeBlock = true;
+          } else {
+            html.push('</pre>');
+            inCodeBlock = false;
+          }
+          continue;
+        }
+        if (inCodeBlock) {
+          html.push(escapeHtml(raw) + '\n');
+          continue;
+        }
+
+        // Admonition block ====
+        if (trimmed === '[NOTE]') {
+          continue;
+        }
+        if (trimmed === '====') {
+          closeLists();
+          if (!inAdmonition) {
+            html.push('<div class="admonition">');
+            inAdmonition = true;
+          } else {
+            html.push('</div>');
+            inAdmonition = false;
+          }
+          continue;
+        }
+
+        // Table block |===
+        if (trimmed.startsWith('[cols=')) {
+          tableHeaderExpected = trimmed.includes('header');
+          continue;
+        }
+        if (trimmed === '|===') {
+          closeLists();
+          if (!inTable) {
+            html.push('<div class="overflow-x-auto"><table>');
+            inTable = true;
+          } else {
+            html.push('</table></div>');
+            inTable = false;
+            tableHeaderExpected = false;
+          }
+          continue;
+        }
+        if (inTable && trimmed.startsWith('|')) {
+          const cells = trimmed.slice(1).split('|');
+          const tag = tableHeaderExpected ? 'th' : 'td';
+          html.push('<tr>' + cells.map(c => `<${tag}>${formatInlineAdoc(c.trim())}</${tag}>`).join('') + '</tr>');
+          tableHeaderExpected = false;
+          continue;
+        }
+
+        // Skip AsciiDoc attribute lines
+        if (trimmed.startsWith(':') || trimmed === '[appendix]') continue;
+
+        // Headings
+        if (trimmed.startsWith('= ')) { closeLists(); html.push(`<h1>${formatInlineAdoc(trimmed.slice(2))}</h1>`); continue; }
+        if (trimmed.startsWith('== ')) { closeLists(); html.push(`<h2>${formatInlineAdoc(trimmed.slice(3))}</h2>`); continue; }
+        if (trimmed.startsWith('=== ')) { closeLists(); html.push(`<h3>${formatInlineAdoc(trimmed.slice(4))}</h3>`); continue; }
+        if (trimmed.startsWith('==== ')) { closeLists(); html.push(`<h4>${formatInlineAdoc(trimmed.slice(5))}</h4>`); continue; }
+
+        // Unordered list
+        if (trimmed.startsWith('* ')) {
+          if (inOList) { html.push('</ol>'); inOList = false; }
+          if (!inUList) { html.push('<ul>'); inUList = true; }
+          html.push(`<li>${formatInlineAdoc(trimmed.slice(2))}</li>`);
+          continue;
+        }
+
+        // Ordered list
+        if (trimmed.startsWith('. ')) {
+          if (inUList) { html.push('</ul>'); inUList = false; }
+          if (!inOList) { html.push('<ol>'); inOList = true; }
+          html.push(`<li>${formatInlineAdoc(trimmed.slice(2))}</li>`);
+          continue;
+        }
+
+        // Definition list term:: desc
+        const defMatch = trimmed.match(/^([^:]+)::\s+(.+)$/);
+        if (defMatch) {
+          closeLists();
+          html.push(`<p><strong class="text-amber-600 dark:text-amber-400">${escapeHtml(defMatch[1])}:</strong> ${formatInlineAdoc(defMatch[2])}</p>`);
+          continue;
+        }
+
+        if (trimmed === '') {
+          closeLists();
+          continue;
+        }
+
+        closeLists();
+        html.push(`<p>${formatInlineAdoc(trimmed)}</p>`);
+      }
+      closeLists();
+      return html.join('');
+    }
+
+    // =========================================================================
+    // 7. DYNAMIC CRUD & FORM SYNCHRONIZATION
+    // =========================================================================
+    function syncSimpleInputsFromState() {
+      // Tab 1: Meta
+      document.getElementById('metaTitle').value = state.meta.title;
+      document.getElementById('metaSubtitle').value = state.meta.subtitle;
+      document.getElementById('metaAuthor').value = state.meta.author;
+      document.getElementById('metaVersion').value = state.meta.version;
+      document.getElementById('metaGenre').value = state.meta.genre;
+      document.getElementById('metaDialect').value = state.meta.dialect;
+      document.getElementById('metaRfc2119').checked = state.meta.rfc2119;
+      document.getElementById('metaToc').checked = state.meta.includeToc;
+      document.getElementById('metaIntroBlurb').value = state.meta.introBlurb;
+      document.getElementById('dialectSample').textContent = localizeSpelling(
+        'Armor / Maneuver / Center / Defense / Meter / Caliber',
+        state.meta.dialect
+      );
+
+      // Tab 2: Spatial
+      document.getElementById('measureUnit').value = state.spatial.unit;
+      document.getElementById('premeasurePolicy').value = state.spatial.premeasure;
+      document.getElementById('gridCellSize').value = state.spatial.cellSize;
+      document.getElementById('hexOrientation').value = state.spatial.hexOrientation;
+      document.getElementById('squareDiagonalRule').value = state.spatial.squareDiagonal;
+      document.getElementById('tableSizePreset').value = state.spatial.tableSize;
+      document.getElementById('deploymentDepth').value = state.spatial.deploymentDepth;
+      document.getElementById('losModel').value = state.spatial.losModel;
+
+      const gridBox = document.getElementById('gridHexConfigBox');
+      const hexWrap = document.getElementById('hexMeasureAxisWrap');
+      const sqWrap = document.getElementById('squareDiagonalWrap');
+      if (state.spatial.unit === 'squares' || state.spatial.unit === 'hexes') {
+        gridBox.classList.remove('hidden');
+        hexWrap.classList.toggle('hidden', state.spatial.unit !== 'hexes');
+        sqWrap.classList.toggle('hidden', state.spatial.unit !== 'squares');
+      } else {
+        gridBox.classList.add('hidden');
+      }
+
+      // Tab 3: Dice
+      document.getElementById('diceMode').value = state.dice.mode;
+      document.getElementById('diceType').value = state.dice.type;
+      document.getElementById('rollDirection').value = state.dice.direction;
+      document.getElementById('defaultTargetNum').value = state.dice.defaultTN;
+      document.getElementById('tieBreaker').value = state.dice.tieBreaker;
+      document.getElementById('natOneFails').checked = state.dice.natOneFails;
+      document.getElementById('natMaxSucceeds').checked = state.dice.natMaxSucceeds;
+      document.getElementById('explodingDice').checked = state.dice.exploding;
+      document.getElementById('critHitEnabled').checked = state.dice.critHitEnabled;
+      document.getElementById('critHitEffect').value = state.dice.critHitEffect;
+      document.getElementById('critFailEnabled').checked = state.dice.critFailEnabled;
+      document.getElementById('critFailEffect').value = state.dice.critFailEffect;
+
+      // Tab 4: Turns
+      document.getElementById('turnStructure').value = state.turns.structure;
+      document.getElementById('shootIntoMelee').value = state.turns.shootIntoMelee;
+
+      // Tab 6: Templates
+      document.getElementById('templatesEnabled').checked = state.templates.enabled;
+      document.getElementById('tplFlame').checked = state.templates.flame;
+      document.getElementById('tplSmallBlast').checked = state.templates.smallBlast;
+      document.getElementById('tplLargeBlast').checked = state.templates.largeBlast;
+      document.getElementById('tplScatter').checked = state.templates.scatter;
+      document.getElementById('templateOptionsWrap').classList.toggle('opacity-50', !state.templates.enabled);
+
+      // Tab 7: Scenarios
+      document.getElementById('gameLengthRule').value = state.scenarios.gameLength;
+      document.getElementById('reinforcementsRule').value = state.scenarios.reinforcements;
+
+      // Tab 8: Calculator Appendix toggle
+      document.getElementById('includePointFormulaAppendix').checked = state.calculator.includeAppendix;
+    }
+
+    function renderPhasesList() {
+      const container = document.getElementById('phasesListContainer');
+      container.innerHTML = '';
+      state.turns.phases.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center gap-2';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-[200px]">
+            <input type="checkbox" data-idx="${idx}" class="phase-toggle w-4 h-4 accent-amber-500 cursor-pointer" ${p.enabled ? 'checked' : ''} />
+            <input type="text" data-idx="${idx}" value="${escapeHtml(p.name)}" class="phase-name bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs font-semibold w-full" />
+          </div>
+          <input type="text" data-idx="${idx}" value="${escapeHtml(p.desc)}" class="phase-desc flex-1 bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs" />
+          <div class="flex items-center gap-1 self-end sm:self-center">
+            <button type="button" data-idx="${idx}" data-dir="-1" class="phase-move px-2 py-1 rounded bg-slate-200 dark:bg-slate-700 text-xs hover:bg-amber-500 hover:text-slate-950">&uarr;</button>
+            <button type="button" data-idx="${idx}" data-dir="1" class="phase-move px-2 py-1 rounded bg-slate-200 dark:bg-slate-700 text-xs hover:bg-amber-500 hover:text-slate-950">&darr;</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('.phase-toggle').forEach(el => {
+        el.addEventListener('change', e => {
+          state.turns.phases[+e.target.dataset.idx].enabled = e.target.checked;
+          compileAndRefreshOutput();
+        });
+      });
+      container.querySelectorAll('.phase-name').forEach(el => {
+        el.addEventListener('input', e => {
+          state.turns.phases[+e.target.dataset.idx].name = e.target.value;
+          compileAndRefreshOutput();
+        });
+      });
+      container.querySelectorAll('.phase-desc').forEach(el => {
+        el.addEventListener('input', e => {
+          state.turns.phases[+e.target.dataset.idx].desc = e.target.value;
+          compileAndRefreshOutput();
+        });
+      });
+      container.querySelectorAll('.phase-move').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = +btn.dataset.idx;
+          const j = i + (+btn.dataset.dir);
+          if (j >= 0 && j < state.turns.phases.length) {
+            const tmp = state.turns.phases[i];
+            state.turns.phases[i] = state.turns.phases[j];
+            state.turns.phases[j] = tmp;
+            renderPhasesList();
+            compileAndRefreshOutput();
+          }
+        });
+      });
+    }
+
+    function renderStatesList() {
+      const container = document.getElementById('statesListContainer');
+      container.innerHTML = '';
+      state.turns.states.forEach((st, idx) => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-stretch sm:items-center gap-2';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 sm:w-48">
+            <input type="checkbox" data-idx="${idx}" class="state-toggle w-4 h-4 accent-amber-500" ${st.enabled ? 'checked' : ''} />
+            <input type="text" data-idx="${idx}" value="${escapeHtml(st.name)}" class="state-name w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs font-semibold" />
+          </div>
+          <input type="text" data-idx="${idx}" value="${escapeHtml(st.effect)}" class="state-effect flex-1 bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs" />
+          <button type="button" data-idx="${idx}" class="state-del px-2 py-1 rounded text-xs text-rose-500 hover:bg-rose-500/15 self-end sm:self-center">&times;</button>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('.state-toggle').forEach(el => {
+        el.addEventListener('change', e => {
+          state.turns.states[+e.target.dataset.idx].enabled = e.target.checked;
+          compileAndRefreshOutput();
+        });
+      });
+      container.querySelectorAll('.state-name').forEach(el => {
+        el.addEventListener('input', e => {
+          state.turns.states[+e.target.dataset.idx].name = e.target.value;
+          compileAndRefreshOutput();
+        });
+      });
+      container.querySelectorAll('.state-effect').forEach(el => {
+        el.addEventListener('input', e => {
+          state.turns.states[+e.target.dataset.idx].effect = e.target.value;
+          compileAndRefreshOutput();
+        });
+      });
+      container.querySelectorAll('.state-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.turns.states.splice(+btn.dataset.idx, 1);
+          renderStatesList();
+          compileAndRefreshOutput();
+        });
+      });
+    }
+
+    function renderStatsTable() {
+      const tbody = document.getElementById('statsTableBody');
+      tbody.innerHTML = '';
+      state.characteristics.forEach((c, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="p-1.5"><input type="text" data-idx="${idx}" data-field="name" value="${escapeHtml(c.name)}" class="stat-inp w-full bg-slate-50 dark:bg-forge-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 font-medium" /></td>
+          <td class="p-1.5"><input type="text" data-idx="${idx}" data-field="mnemonic" value="${escapeHtml(c.mnemonic)}" class="stat-inp w-full bg-slate-50 dark:bg-forge-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 font-mono font-bold text-center" /></td>
+          <td class="p-1.5"><input type="number" data-idx="${idx}" data-field="base" value="${c.base}" class="stat-inp w-full bg-slate-50 dark:bg-forge-800 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1 text-center" /></td>
+          <td class="p-1.5"><input type="number" step="0.5" data-idx="${idx}" data-field="weight" value="${c.weight}" class="stat-inp w-full bg-slate-50 dark:bg-forge-800 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1 text-center" /></td>
+          <td class="p-1.5"><input type="text" data-idx="${idx}" data-field="desc" value="${escapeHtml(c.desc)}" class="stat-inp w-full bg-slate-50 dark:bg-forge-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" /></td>
+          <td class="p-1.5 text-center"><button type="button" data-idx="${idx}" class="stat-del text-rose-500 hover:bg-rose-500/15 px-2 py-1 rounded">&times;</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('.stat-inp').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const idx = +e.target.dataset.idx;
+          const field = e.target.dataset.field;
+          state.characteristics[idx][field] = (field === 'base' || field === 'weight') ? Number(e.target.value) : e.target.value;
+          renderCalculatorControls();
+          compileAndRefreshOutput();
+        });
+      });
+      tbody.querySelectorAll('.stat-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.characteristics.length <= 1) {
+            showToast('At least one Characteristic is required.', 'error');
+            return;
+          }
+          state.characteristics.splice(+btn.dataset.idx, 1);
+          renderStatsTable();
+          renderCalculatorControls();
+          compileAndRefreshOutput();
+        });
+      });
+    }
+
+    function renderUnitTypesList() {
+      const container = document.getElementById('unitTypesContainer');
+      container.innerHTML = '';
+      const shapes = ['Round', 'Square', 'Oval', 'Pill', 'Rectangular'];
+      state.unitTypes.forEach((u, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-6 gap-2 items-center text-xs';
+        const shapeOptions = shapes.map(sh => `<option value="${sh}" ${u.baseShape === sh ? 'selected' : ''}>${sh}</option>`).join('');
+        card.innerHTML = `
+          <div>
+            <label class="block text-[10px] text-slate-500">Category Name</label>
+            <input type="text" data-idx="${idx}" data-field="name" value="${escapeHtml(u.name)}" class="ut-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500">Models</label>
+            <input type="text" data-idx="${idx}" data-field="models" value="${escapeHtml(u.models)}" class="ut-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500">Base Shape</label>
+            <select data-idx="${idx}" data-field="baseShape" class="ut-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1">${shapeOptions}</select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500">Base Size</label>
+            <input type="text" data-idx="${idx}" data-field="baseSize" value="${escapeHtml(u.baseSize)}" class="ut-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500">Formation / Spacing</label>
+            <input type="text" data-idx="${idx}" data-field="formation" value="${escapeHtml(u.formation)}" class="ut-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+          </div>
+          <div class="flex items-end gap-1.5">
+            <div class="flex-1">
+              <label class="block text-[10px] text-slate-500">Cost Mult</label>
+              <input type="number" step="0.05" data-idx="${idx}" data-field="costMult" value="${u.costMult}" class="ut-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+            </div>
+            <button type="button" data-idx="${idx}" class="ut-del px-2 py-1 rounded text-rose-500 hover:bg-rose-500/15">&times;</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('.ut-inp').forEach(el => {
+        el.addEventListener('input', e => {
+          const idx = +e.target.dataset.idx;
+          const f = e.target.dataset.field;
+          state.unitTypes[idx][f] = f === 'costMult' ? Number(e.target.value) : e.target.value;
+          renderCalculatorControls();
+          compileAndRefreshOutput();
+        });
+      });
+      container.querySelectorAll('.ut-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.unitTypes.length <= 1) {
+            showToast('At least one Unit Category is required.', 'error');
+            return;
+          }
+          state.unitTypes.splice(+btn.dataset.idx, 1);
+          renderUnitTypesList();
+          renderCalculatorControls();
+          compileAndRefreshOutput();
+        });
+      });
+    }
+
+    function renderWeaponsAndTraits() {
+      const wCont = document.getElementById('weaponsListContainer');
+      wCont.innerHTML = '';
+      const cats = ['Melee', 'Ranged', 'Artillery'];
+      state.weapons.forEach((w, idx) => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-7 gap-2 items-center text-xs';
+        const catOpts = cats.map(c => `<option value="${c}" ${w.category === c ? 'selected' : ''}>${c}</option>`).join('');
+        row.innerHTML = `
+          <input type="text" data-idx="${idx}" data-field="name" value="${escapeHtml(w.name)}" placeholder="Weapon Name" class="wp-inp sm:col-span-2 bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 font-semibold" />
+          <select data-idx="${idx}" data-field="category" class="wp-inp bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1">${catOpts}</select>
+          <input type="text" data-idx="${idx}" data-field="range" value="${escapeHtml(w.range)}" placeholder="Range" class="wp-inp bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+          <input type="text" data-idx="${idx}" data-field="attacks" value="${escapeHtml(w.attacks)}" placeholder="Atk" class="wp-inp bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+          <input type="text" data-idx="${idx}" data-field="traits" value="${escapeHtml(w.traits)}" placeholder="Traits" class="wp-inp bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+          <div class="flex items-center gap-1">
+            <input type="number" data-idx="${idx}" data-field="pts" value="${w.pts}" title="Points" class="wp-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+            <button type="button" data-idx="${idx}" class="wp-del px-2 py-1 rounded text-rose-500 hover:bg-rose-500/15">&times;</button>
+          </div>
+        `;
+        wCont.appendChild(row);
+      });
+
+      wCont.querySelectorAll('.wp-inp').forEach(el => {
+        el.addEventListener('input', e => {
+          const idx = +e.target.dataset.idx;
+          const f = e.target.dataset.field;
+          state.weapons[idx][f] = f === 'pts' ? Number(e.target.value) : e.target.value;
+          renderCalculatorControls();
+          compileAndRefreshOutput();
+        });
+      });
+      wCont.querySelectorAll('.wp-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.weapons.splice(+btn.dataset.idx, 1);
+          renderWeaponsAndTraits();
+          renderCalculatorControls();
+          compileAndRefreshOutput();
+        });
+      });
+
+      // Traits glossary
+      const tCont = document.getElementById('traitsListContainer');
+      tCont.innerHTML = '';
+      state.traits.forEach((tr, idx) => {
+        const div = document.createElement('div');
+        div.className = 'p-2 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row gap-2 text-xs';
+        div.innerHTML = `
+          <input type="text" data-idx="${idx}" data-field="name" value="${escapeHtml(tr.name)}" class="tr-inp sm:w-44 bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 font-semibold" />
+          <input type="text" data-idx="${idx}" data-field="desc" value="${escapeHtml(tr.desc)}" class="tr-inp flex-1 bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
+          <button type="button" data-idx="${idx}" class="tr-del px-2 py-1 rounded text-rose-500 hover:bg-rose-500/15 self-end sm:self-center">&times;</button>
+        `;
+        tCont.appendChild(div);
+      });
+
+      tCont.querySelectorAll('.tr-inp').forEach(el => {
+        el.addEventListener('input', e => {
+          state.traits[+e.target.dataset.idx][e.target.dataset.field] = e.target.value;
+          compileAndRefreshOutput();
+        });
+      });
+      tCont.querySelectorAll('.tr-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.traits.splice(+btn.dataset.idx, 1);
+          renderWeaponsAndTraits();
+          compileAndRefreshOutput();
+        });
+      });
+    }
+
+    function renderScenariosAndFactions() {
+      const sCont = document.getElementById('scenariosContainer');
+      sCont.innerHTML = '';
+      state.scenarios.list.forEach((sc, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 space-y-2 text-xs';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <input type="text" data-idx="${idx}" data-field="name" value="${escapeHtml(sc.name)}" class="sc-inp flex-1 bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1 font-bold" />
+            <button type="button" data-idx="${idx}" class="sc-del px-2 py-1 rounded text-rose-500 hover:bg-rose-500/15">&times;</button>
+          </div>
+          <input type="text" data-idx="${idx}" data-field="deployment" value="${escapeHtml(sc.deployment)}" placeholder="Deployment Map" class="sc-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1" />
+          <input type="text" data-idx="${idx}" data-field="objectives" value="${escapeHtml(sc.objectives)}" placeholder="Objectives" class="sc-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1" />
+          <input type="text" data-idx="${idx}" data-field="victory" value="${escapeHtml(sc.victory)}" placeholder="Victory Conditions" class="sc-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1" />
+        `;
+        sCont.appendChild(card);
+      });
+
+      sCont.querySelectorAll('.sc-inp').forEach(el => {
+        el.addEventListener('input', e => {
+          state.scenarios.list[+e.target.dataset.idx][e.target.dataset.field] = e.target.value;
+          compileAndRefreshOutput();
+        });
+      });
+      sCont.querySelectorAll('.sc-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.scenarios.list.splice(+btn.dataset.idx, 1);
+          renderScenariosAndFactions();
+          compileAndRefreshOutput();
+        });
+      });
+
+      // Factions
+      const fCont = document.getElementById('factionsContainer');
+      fCont.innerHTML = '';
+      state.factions.forEach((f, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 space-y-2 text-xs';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <input type="text" data-idx="${idx}" data-field="name" value="${escapeHtml(f.name)}" class="fc-inp flex-1 bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1 font-bold" />
+            <button type="button" data-idx="${idx}" class="fc-del px-2 py-1 rounded text-rose-500 hover:bg-rose-500/15">&times;</button>
+          </div>
+          <input type="text" data-idx="${idx}" data-field="lore" value="${escapeHtml(f.lore)}" placeholder="Faction Lore Summary" class="fc-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1" />
+          <input type="text" data-idx="${idx}" data-field="doctrine" value="${escapeHtml(f.doctrine)}" placeholder="Army-Wide Special Doctrine" class="fc-inp w-full bg-white dark:bg-forge-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1" />
+        `;
+        fCont.appendChild(card);
+      });
+
+      fCont.querySelectorAll('.fc-inp').forEach(el => {
+        el.addEventListener('input', e => {
+          state.factions[+e.target.dataset.idx][e.target.dataset.field] = e.target.value;
+          compileAndRefreshOutput();
+        });
+      });
+      fCont.querySelectorAll('.fc-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.factions.splice(+btn.dataset.idx, 1);
+          renderScenariosAndFactions();
+          compileAndRefreshOutput();
+        });
+      });
+    }
+
+    // Calculator Interactive Builder
+    function renderCalculatorControls() {
+      const utSelect = document.getElementById('calcUnitType');
+      const prevType = utSelect.value;
+      utSelect.innerHTML = state.unitTypes.map(u => `<option value="${escapeHtml(u.name)}">${escapeHtml(u.name)} (x${u.costMult})</option>`).join('');
+      if (state.unitTypes.some(u => u.name === prevType)) {
+        utSelect.value = prevType;
+      }
+
+      const statsWrap = document.getElementById('calcStatsInputs');
+      const existingVals = {};
+      statsWrap.querySelectorAll('input').forEach(inp => { existingVals[inp.dataset.mnem] = Number(inp.value); });
+      statsWrap.innerHTML = '';
+      state.characteristics.forEach(c => {
+        const val = existingVals[c.mnemonic] !== undefined ? existingVals[c.mnemonic] : c.base;
+        const box = document.createElement('div');
+        box.className = 'p-2 rounded-lg bg-white dark:bg-forge-900 border border-slate-200 dark:border-slate-700';
+        box.innerHTML = `
+          <label class="block text-[10px] font-mono text-slate-500 truncate" title="${escapeHtml(c.name)}">${escapeHtml(c.mnemonic)} (${escapeHtml(c.name)})</label>
+          <input type="number" data-mnem="${escapeHtml(c.mnemonic)}" value="${val}" class="calc-stat-val w-full mt-0.5 font-bold text-sm bg-transparent focus:outline-none" />
+        `;
+        statsWrap.appendChild(box);
+      });
+      statsWrap.querySelectorAll('.calc-stat-val').forEach(el => el.addEventListener('input', updateLiveCalculator));
+
+      const wWrap = document.getElementById('calcWeaponsChecks');
+      const checkedSet = new Set(Array.from(wWrap.querySelectorAll('input:checked')).map(i => i.value));
+      wWrap.innerHTML = '';
+      state.weapons.forEach((w, idx) => {
+        const isChecked = checkedSet.size > 0 ? checkedSet.has(w.name) : idx === 0;
+        const lbl = document.createElement('label');
+        lbl.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-forge-900 border border-slate-200 dark:border-slate-700 text-xs cursor-pointer';
+        lbl.innerHTML = `
+          <input type="checkbox" value="${escapeHtml(w.name)}" class="calc-wp-chk accent-amber-500" ${isChecked ? 'checked' : ''} />
+          <span>${escapeHtml(w.name)} <span class="text-amber-600 dark:text-amber-400 font-mono">(+${w.pts})</span></span>
+        `;
+        wWrap.appendChild(lbl);
+      });
+      wWrap.querySelectorAll('.calc-wp-chk').forEach(el => el.addEventListener('change', updateLiveCalculator));
+
+      updateLiveCalculator();
+      renderSavedSampleUnits();
+    }
+
+    function getCurrentCalcPayload() {
+      const name = document.getElementById('calcUnitName').value.trim() || 'Custom Unit';
+      const unitType = document.getElementById('calcUnitType').value;
+      const models = Math.max(1, Number(document.getElementById('calcModelCount').value) || 1);
+      const stats = {};
+      document.querySelectorAll('.calc-stat-val').forEach(inp => {
+        stats[inp.dataset.mnem] = Number(inp.value) || 0;
+      });
+      const weapons = Array.from(document.querySelectorAll('.calc-wp-chk:checked')).map(i => i.value);
+      const calc = calculateModelPoints(stats, unitType, weapons);
+      return {
+        name,
+        unitType,
+        models,
+        stats,
+        weapons,
+        perModelPts: calc.perModel,
+        totalPts: calc.perModel * models,
+        breakdown: `(${calc.statComponent} stat * x${calc.mult}) + ${calc.weaponPts} wp`
+      };
+    }
+
+    function updateLiveCalculator() {
+      const res = getCurrentCalcPayload();
+      document.getElementById('calcFormulaBreakdown').textContent = res.breakdown;
+      document.getElementById('calcPerModelPts').textContent = res.perModelPts;
+      document.getElementById('calcTotalPts').textContent = res.totalPts;
+    }
+
+    function renderSavedSampleUnits() {
+      const cont = document.getElementById('savedUnitsContainer');
+      cont.innerHTML = '';
+      state.calculator.sampleUnits.forEach((su, idx) => {
+        const statBadges = state.characteristics.map(c => `${c.mnemonic}:${su.stats[c.mnemonic] ?? c.base}`).join(' ');
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-50 dark:bg-forge-800 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs';
+        row.innerHTML = `
+          <div>
+            <div class="font-bold">${escapeHtml(su.name)} <span class="text-slate-500 font-normal">(${su.models}x ${escapeHtml(su.unitType)})</span></div>
+            <div class="font-mono text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(statBadges)} &bull; [${escapeHtml((su.weapons || []).join(', '))}]</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-1 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold">${su.totalPts} pts</span>
+            <button type="button" data-idx="${idx}" class="su-del px-2 py-1 rounded text-rose-500 hover:bg-rose-500/15">&times;</button>
+          </div>
+        `;
+        cont.appendChild(row);
+      });
+
+      cont.querySelectorAll('.su-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.calculator.sampleUnits.splice(+btn.dataset.idx, 1);
+          renderSavedSampleUnits();
+          compileAndRefreshOutput();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. FULL RENDER & OUTPUT COMPILATION PIPELINE
+    // =========================================================================
+    function compileAndRefreshOutput() {
+      const adoc = generateAsciiDoc();
+      const outEl = document.getElementById('adocOutput');
+      outEl.value = adoc;
+
+      const lineCount = adoc.split('\n').length;
+      const wordCount = adoc.trim().split(/\s+/).filter(Boolean).length;
+      document.getElementById('adocStatsBadge').textContent = `${lineCount} lines • ${wordCount} words`;
+
+      if (activeView === 'preview') {
+        document.getElementById('previewViewWrap').innerHTML = renderAdocPreview(adoc);
+      }
+    }
+
+    function renderAll() {
+      syncSimpleInputsFromState();
+      renderPhasesList();
+      renderStatesList();
+      renderStatsTable();
+      renderUnitTypesList();
+      renderWeaponsAndTraits();
+      renderScenariosAndFactions();
+      renderCalculatorControls();
+      compileAndRefreshOutput();
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS & EXPORT UTILITIES
+    // =========================================================================
+    function bindEvents() {
+      // Tab Navigation
+      document.querySelectorAll('.cfg-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.cfg-tab').forEach(b => {
+            const active = b.dataset.tab === target;
+            b.className = active
+              ? 'cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-amber-500 text-amber-600 dark:text-amber-400 bg-white dark:bg-forge-900 whitespace-nowrap'
+              : 'cfg-tab px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap';
+          });
+          document.querySelectorAll('.cfg-panel').forEach(p => {
+            p.classList.toggle('hidden', p.id !== `tab-${target}`);
+          });
+        });
+      });
+
+      // Right Panel Source vs Live Preview Toggle
+      const btnSource = document.getElementById('btnViewSource');
+      const btnPreview = document.getElementById('btnViewPreview');
+      btnSource.addEventListener('click', () => {
+        activeView = 'source';
+        btnSource.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950';
+        btnPreview.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+        document.getElementById('sourceViewWrap').classList.remove('hidden');
+        document.getElementById('previewViewWrap').classList.add('hidden');
+      });
+      btnPreview.addEventListener('click', () => {
+        activeView = 'preview';
+        btnPreview.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950';
+        btnSource.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+        document.getElementById('sourceViewWrap').classList.add('hidden');
+        document.getElementById('previewViewWrap').classList.remove('hidden');
+        document.getElementById('previewViewWrap').innerHTML = renderAdocPreview(document.getElementById('adocOutput').value);
+      });
+
+      // Theme Toggle
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+      });
+
+      // Preset Loader
+      document.getElementById('presetSelect').addEventListener('change', e => {
+        const key = e.target.value;
+        if (key && PRESETS[key]) {
+          state = PRESETS[key]();
+          renderAll();
+          showToast(`Loaded "${state.meta.title}" preset configuration.`, 'success');
+        }
+      });
+
+      // Copy AsciiDoc to Clipboard (iframe-safe document.execCommand('copy'))
+      document.getElementById('btnCopyAdoc').addEventListener('click', () => {
+        const textarea = document.getElementById('adocOutput');
+        const wasHidden = document.getElementById('sourceViewWrap').classList.contains('hidden');
+        if (wasHidden) {
+          document.getElementById('sourceViewWrap').classList.remove('hidden');
+        }
+        textarea.focus();
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('AsciiDoc (.adoc) copied to clipboard!', 'success');
+        } catch (err) {
+          showToast('Unable to copy automatically; select text in the source view.', 'error');
+        }
+        window.getSelection().removeAllRanges();
+        if (wasHidden) {
+          document.getElementById('sourceViewWrap').classList.add('hidden');
+        }
+      });
+
+      // Download .adoc File
+      document.getElementById('btnDownloadAdoc').addEventListener('click', () => {
+        const adoc = document.getElementById('adocOutput').value;
+        const slug = (state.meta.title || 'wargame-ruleset').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const blob = new Blob([adoc], { type: 'text/asciidoc;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${slug || 'ruleset'}.adoc`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded ${slug || 'ruleset'}.adoc`, 'success');
+      });
+
+      // Export JSON State
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const slug = (state.meta.title || 'wargame-config').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${slug}-config.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Exported JSON ruleset project state.', 'info');
+      });
+
+      // Import JSON State
+      document.getElementById('inputImportJson').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = evt => {
+          try {
+            const parsed = JSON.parse(evt.target.result);
+            if (!parsed.meta || !parsed.spatial || !parsed.dice) {
+              throw new Error('Invalid Warforge JSON schema');
+            }
+            state = parsed;
+            renderAll();
+            showToast(`Imported "${state.meta.title}" project JSON.`, 'success');
+          } catch (err) {
+            showToast('Invalid JSON configuration file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Bind Simple Form Controls
+      const bindField = (id, setter, isCheckbox = false) => {
+        const el = document.getElementById(id);
+        el.addEventListener(isCheckbox ? 'change' : 'input', () => {
+          setter(isCheckbox ? el.checked : el.value);
+          syncSimpleInputsFromState();
+          compileAndRefreshOutput();
+        });
+      };
+
+      // Meta bindings
+      bindField('metaTitle', v => state.meta.title = v);
+      bindField('metaSubtitle', v => state.meta.subtitle = v);
+      bindField('metaAuthor', v => state.meta.author = v);
+      bindField('metaVersion', v => state.meta.version = v);
+      bindField('metaGenre', v => state.meta.genre = v);
+      bindField('metaDialect', v => state.meta.dialect = v);
+      bindField('metaRfc2119', v => state.meta.rfc2119 = v, true);
+      bindField('metaToc', v => state.meta.includeToc = v, true);
+      bindField('metaIntroBlurb', v => state.meta.introBlurb = v);
+
+      // Spatial bindings
+      bindField('measureUnit', v => state.spatial.unit = v);
+      bindField('premeasurePolicy', v => state.spatial.premeasure = v);
+      bindField('gridCellSize', v => state.spatial.cellSize = v);
+      bindField('hexOrientation', v => state.spatial.hexOrientation = v);
+      bindField('squareDiagonalRule', v => state.spatial.squareDiagonal = v);
+      bindField('tableSizePreset', v => state.spatial.tableSize = v);
+      bindField('deploymentDepth', v => state.spatial.deploymentDepth = Number(v) || 1);
+      bindField('losModel', v => state.spatial.losModel = v);
+
+      // Dice bindings
+      bindField('diceMode', v => state.dice.mode = v);
+      bindField('diceType', v => state.dice.type = v);
+      bindField('rollDirection', v => state.dice.direction = v);
+      bindField('defaultTargetNum', v => state.dice.defaultTN = Number(v) || 2);
+      bindField('tieBreaker', v => state.dice.tieBreaker = v);
+      bindField('natOneFails', v => state.dice.natOneFails = v, true);
+      bindField('natMaxSucceeds', v => state.dice.natMaxSucceeds = v, true);
+      bindField('explodingDice', v => state.dice.exploding = v, true);
+      bindField('critHitEnabled', v => state.dice.critHitEnabled = v, true);
+      bindField('critHitEffect', v => state.dice.critHitEffect = v);
+      bindField('critFailEnabled', v => state.dice.critFailEnabled = v, true);
+      bindField('critFailEffect', v => state.dice.critFailEffect = v);
+
+      // Turn bindings
+      bindField('turnStructure', v => state.turns.structure = v);
+      bindField('shootIntoMelee', v => state.turns.shootIntoMelee = v);
+
+      // Template bindings
+      bindField('templatesEnabled', v => state.templates.enabled = v, true);
+      bindField('tplFlame', v => state.templates.flame = v, true);
+      bindField('tplSmallBlast', v => state.templates.smallBlast = v, true);
+      bindField('tplLargeBlast', v => state.templates.largeBlast = v, true);
+      bindField('tplScatter', v => state.templates.scatter = v, true);
+
+      // Scenario global bindings
+      bindField('gameLengthRule', v => state.scenarios.gameLength = v);
+      bindField('reinforcementsRule', v => state.scenarios.reinforcements = v);
+      bindField('includePointFormulaAppendix', v => state.calculator.includeAppendix = v, true);
+
+      // Dynamic Add Buttons
+      document.getElementById('btnAddState').addEventListener('click', () => {
+        state.turns.states.push({ name: 'Suppressed', enabled: true, effect: 'Unit cannot declare Reactions or Overwatch until the end of its next activation.' });
+        renderStatesList();
+        compileAndRefreshOutput();
+      });
+
+      document.getElementById('btnAddStat').addEventListener('click', () => {
+        state.characteristics.push({ name: 'Willpower', mnemonic: 'WP', base: 5, weight: 1.5, desc: 'Mental fortitude against psionic powers and terror.' });
+        renderStatsTable();
+        renderCalculatorControls();
+        compileAndRefreshOutput();
+      });
+
+      document.getElementById('btnAddUnitType').addEventListener('click', () => {
+        state.unitTypes.push({ name: 'Chariot / Light Skimmer', models: '1–3', baseShape: 'Pill', baseSize: '75x42mm', formation: 'Fast Flanking Squadron (3" spacing)', costMult: 1.45 });
+        renderUnitTypesList();
+        renderCalculatorControls();
+        compileAndRefreshOutput();
+      });
+
+      document.getElementById('btnAddWeapon').addEventListener('click', () => {
+        state.weapons.push({ name: 'Heavy Bolter / Autocannon', category: 'Ranged', range: '36', attacks: '3', power: 'S5', traits: 'Armor Piercing (1), Cumbersome', pts: 8 });
+        renderWeaponsAndTraits();
+        renderCalculatorControls();
+        compileAndRefreshOutput();
+      });
+
+      document.getElementById('btnAddTrait').addEventListener('click', () => {
+        state.traits.push({ name: 'Blast (3")', desc: 'Uses the Small Blast marker to hit all models under its footprint.' });
+        renderWeaponsAndTraits();
+        compileAndRefreshOutput();
+      });
+
+      document.getElementById('btnAddScenario').addEventListener('click', () => {
+        state.scenarios.list.push({
+          name: `Scenario ${state.scenarios.list.length + 1}: Escort the Convoy`,
+          deployment: 'Short Table Edges (Vanguard Spearhead)',
+          objectives: 'Attacker escorts 1 Transport vehicle from their deployment zone off the opposing board edge.',
+          victory: 'Attacker wins immediately if the Transport exits; Defender wins by immobilizing or destroying it before Game End.'
+        });
+        renderScenariosAndFactions();
+        compileAndRefreshOutput();
+      });
+
+      document.getElementById('btnAddFaction').addEventListener('click', () => {
+        state.factions.push({
+          name: 'Covenant of the Void',
+          lore: 'Enigmatic psionic nomads wielding phase-blades and eldritch distortion lances.',
+          doctrine: 'Phase Shimmer: Enemy ranged attacks targeting Covenant units from beyond 18 units suffer a -1 Hit modifier.'
+        });
+        renderScenariosAndFactions();
+        compileAndRefreshOutput();
+      });
+
+      // Calculator live update bindings
+      document.getElementById('calcUnitName').addEventListener('input', updateLiveCalculator);
+      document.getElementById('calcUnitType').addEventListener('change', updateLiveCalculator);
+      document.getElementById('calcModelCount').addEventListener('input', updateLiveCalculator);
+      document.getElementById('btnSaveSampleUnit').addEventListener('click', () => {
+        const payload = getCurrentCalcPayload();
+        state.calculator.sampleUnits.push({
+          name: payload.name,
+          unitType: payload.unitType,
+          models: payload.models,
+          stats: payload.stats,
+          weapons: payload.weapons,
+          perModelPts: payload.perModelPts,
+          totalPts: payload.totalPts
+        });
+        renderSavedSampleUnits();
+        compileAndRefreshOutput();
+        showToast(`Added "${payload.name}" (${payload.totalPts} pts) to Ruleset Appendix.`, 'success');
+      });
+    }
+
+    // Initialize Application on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
